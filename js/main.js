@@ -1,0 +1,534 @@
+(function () {
+  'use strict';
+
+  const STEP_MS = 220;
+  const ROLL_ANIM_MS = 420;
+
+  let state = null;
+  let stepTimer = null;
+  let rollTimer = null;
+  let isRolling = false;
+  let pendingJunctionOptions = null;
+
+  function getNS() {
+    return window.TaiwanMonopoly || {};
+  }
+
+  function clearTimers() {
+    if (stepTimer) {
+      clearTimeout(stepTimer);
+      stepTimer = null;
+    }
+    if (rollTimer) {
+      clearTimeout(rollTimer);
+      rollTimer = null;
+    }
+    isRolling = false;
+  }
+
+  function getActivePlayer() {
+    if (!state) return null;
+    return state.players[state.activePlayerIndex] || null;
+  }
+
+  function addLog(message) {
+    if (!state) return;
+    state.log.push(message);
+  }
+
+  function getSidebarCallbacks() {
+    return {
+      onRoll: handleRoll,
+      onPayBail: handlePayBail,
+      onSkipJail: handleSkipJail,
+      onEndTurn: handleEndTurn,
+      onOpenChoice: openJunctionIfPending,
+      onOpenDebt: openDebtIfPending,
+      onViewProperties: handleViewProperties,
+      onRestart: handleRestart,
+    };
+  }
+
+  function renderAll(mapOptions) {
+    const { UI } = getNS();
+    if (!state || !UI) return;
+
+    const opts = Object.assign(
+      {
+        onNodeClick: handleNodeClick,
+      },
+      mapOptions || {}
+    );
+
+    if (
+      state.phase === 'WAITING_CHOICE' &&
+      Array.isArray(pendingJunctionOptions) &&
+      !opts.highlightEdges
+    ) {
+      const player = getActivePlayer();
+      if (player) {
+        opts.highlightEdges = pendingJunctionOptions.map(
+          (o) => `${player.nodeId}->${o.to}`
+        );
+      }
+    }
+
+    UI.renderMap(state, opts);
+    UI.renderSidebar(state, getSidebarCallbacks(), {
+      isRolling,
+      isBusy: isRolling || state.phase === 'MOVING',
+    });
+  }
+
+  function handleNodeClick(nodeId) {
+    const { UI } = getNS();
+    if (!state || !UI) return;
+    // Do not interrupt blocking decision modals
+    if (UI.isModalOpen()) return;
+    if (state.phase === 'WAITING_CHOICE' || state.phase === 'DEBT' || state.phase === 'GAME_OVER') {
+      return;
+    }
+    UI.showNodeDetailModal(state, nodeId);
+  }
+
+  function handleViewProperties() {
+    const { UI } = getNS();
+    const player = getActivePlayer();
+    if (!state || !UI || !player) return;
+    if (state.phase === 'DEBT') return;
+    UI.showPropertyDrawer(state, player);
+  }
+
+  function handleRestart() {
+    const { UI } = getNS();
+    clearTimers();
+    pendingJunctionOptions = null;
+    state = null;
+    if (UI) {
+      UI.closeModal();
+      UI.showSetup();
+    }
+  }
+
+  function startGame() {
+    const { State, UI } = getNS();
+    clearTimers();
+    pendingJunctionOptions = null;
+
+    const configs = UI.readSetupConfigs();
+    state = State.createGameState(configs);
+    addLog(`遊戲開始！共 ${configs.length} 位玩家從起點出發。`);
+
+    UI.closeModal();
+    UI.showGameApp();
+    renderAll();
+    UI.showToast(`輪到 ${getActivePlayer().name} 擲骰子！`);
+  }
+
+  function handleRoll() {
+    const { Engine, UI } = getNS();
+    if (!state || isRolling || state.phase !== 'READY') return;
+
+    const player = getActivePlayer();
+    if (!player || player.inJail) return;
+
+    isRolling = true;
+    const rolled = Engine.rollDice(state);
+    renderAll();
+
+    rollTimer = setTimeout(() => {
+      rollTimer = null;
+      isRolling = false;
+      addLog(
+        `${player.name} 擲出 ${rolled.die1} + ${rolled.die2} = ${rolled.total} 點。`
+      );
+      renderAll();
+      runNextStep();
+    }, ROLL_ANIM_MS);
+  }
+
+  function handlePayBail() {
+    const { Engine, State, UI } = getNS();
+    if (!state || isRolling || state.phase !== 'READY') return;
+
+    const player = getActivePlayer();
+    if (!player || !player.inJail) return;
+
+    isRolling = true;
+    const result = Engine.payBailAndRoll(state);
+    if (!result.ok) {
+      isRolling = false;
+      UI.showToast('現金不足，無法保釋！', 'loss');
+      renderAll();
+      return;
+    }
+
+    UI.showToast(`支付保釋金 -${UI.formatMoney(State.CONFIG.bailCost)}`, 'loss');
+    addLog(`${player.name} 支付保釋金 ${UI.formatMoney(State.CONFIG.bailCost)} 離開留置所。`);
+    renderAll();
+
+    rollTimer = setTimeout(() => {
+      rollTimer = null;
+      isRolling = false;
+      addLog(
+        `${player.name} 擲出 ${result.die1} + ${result.die2} = ${result.total} 點。`
+      );
+      renderAll();
+      runNextStep();
+    }, ROLL_ANIM_MS);
+  }
+
+  function handleSkipJail() {
+    const { Engine, UI } = getNS();
+    if (!state || isRolling || state.phase !== 'READY') return;
+
+    const player = getActivePlayer();
+    if (!player || !player.inJail) return;
+
+    Engine.skipTurnInJail(state);
+    addLog(`${player.name} 在留置所休息一回合。`);
+    UI.showToast(`${player.name} 留置休息一回合。`);
+    renderAll();
+  }
+
+  function runNextStep(chosenNodeId) {
+    const { Engine, BOARD, State, UI } = getNS();
+    if (!state || state.phase === 'GAME_OVER') return;
+
+    const player = getActivePlayer();
+    if (!player) return;
+
+    const res = Engine.stepOnce(state, chosenNodeId);
+
+    if (res.status === 'choose') {
+      pendingJunctionOptions = res.options || [];
+      renderAll();
+      openJunctionIfPending();
+      return;
+    }
+
+    pendingJunctionOptions = null;
+
+    if (res.farePaid > 0) {
+      UI.showToast(`交通票價 -${UI.formatMoney(res.farePaid)}`, 'loss');
+      addLog(`${player.name} 支付船／機票價 ${UI.formatMoney(res.farePaid)}。`);
+    }
+
+    if (res.passedStart) {
+      UI.showToast(
+        `經過起點！領取 ${UI.formatMoney(State.CONFIG.startSalary)}`,
+        'gain'
+      );
+      addLog(
+        `${player.name} 經過起點，領取獎金 ${UI.formatMoney(State.CONFIG.startSalary)}。`
+      );
+    }
+
+    renderAll({ movingPlayerId: player.id });
+
+    if (res.status === 'moved') {
+      stepTimer = setTimeout(() => {
+        stepTimer = null;
+        runNextStep();
+      }, STEP_MS);
+      return;
+    }
+
+    // Arrived at destination
+    const arrivedNode = BOARD.NODES[player.nodeId];
+    addLog(`${player.name} 抵達「${arrivedNode ? arrivedNode.name : player.nodeId}」。`);
+    stepTimer = setTimeout(() => {
+      stepTimer = null;
+      renderAll();
+      resolveCurrentLanding();
+    }, STEP_MS);
+  }
+
+  function openJunctionIfPending() {
+    const { UI } = getNS();
+    if (!state || state.phase !== 'WAITING_CHOICE' || !pendingJunctionOptions) {
+      return;
+    }
+    const anyAffordable = pendingJunctionOptions.some((o) => o.affordable);
+    if (!anyAffordable) {
+      state.stepsRemaining = 0;
+      state.phase = 'ACTION';
+      pendingJunctionOptions = null;
+      addLog('所有路線現金不足，結束本回合移動。');
+      renderAll();
+      return;
+    }
+    UI.showJunctionModal(state, pendingJunctionOptions, (targetId) => {
+      pendingJunctionOptions = null;
+      runNextStep(targetId);
+    });
+  }
+
+  function openDebtIfPending() {
+    const { Engine, BOARD, UI } = getNS();
+    if (!state || state.phase !== 'DEBT' || !state.pendingDebt) return;
+
+    const debt = state.pendingDebt;
+    const player = getActivePlayer();
+    if (!player) return;
+
+    UI.showDebtModal(
+      state,
+      debt,
+      (nodeId) => {
+        const nodeName = BOARD.NODES[nodeId] ? BOARD.NODES[nodeId].name : nodeId;
+        const sold = Engine.sellProperty(state, nodeId);
+        if (sold.ok) {
+          UI.showToast(`出售 ${nodeName} +${UI.formatMoney(sold.refunded)}`, 'gain');
+          addLog(
+            `${player.name} 出售 ${nodeName}，回收現金 ${UI.formatMoney(sold.refunded)}。`
+          );
+        }
+        if (player.cash >= debt.amount) {
+          const settled = Engine.settleDebtOrBankrupt(
+            state,
+            debt.amount,
+            debt.creditorId
+          );
+          if (settled.ok) {
+            state.phase = 'ACTION';
+            UI.closeModal();
+            UI.showToast(`已清償債務 -${UI.formatMoney(debt.amount)}`, 'loss');
+            addLog(`${player.name} 湊足資金，清償債務 ${UI.formatMoney(debt.amount)}。`);
+            renderAll();
+            return;
+          }
+        }
+        renderAll();
+        openDebtIfPending();
+      },
+      () => {
+        UI.closeModal();
+        addLog(`${player.name} 宣告破產！`);
+        const outcome = Engine.declareBankruptcy(state, debt.creditorId);
+        renderAll();
+        if (outcome.winnerId || state.phase === 'GAME_OVER') {
+          UI.showVictoryModal(state, handleRestart);
+        } else {
+          Engine.nextTurn(state);
+          const nextP = getActivePlayer();
+          if (nextP) {
+            addLog(`輪到 ${nextP.name}。`);
+            UI.showToast(`輪到 ${nextP.name} 擲骰子！`);
+          }
+          renderAll();
+        }
+      }
+    );
+  }
+
+  function resolveCurrentLanding() {
+    const { Engine, BOARD, State, UI } = getNS();
+    if (!state || state.phase === 'GAME_OVER') return;
+
+    const player = getActivePlayer();
+    if (!player) return;
+
+    const landing = Engine.resolveLanding(state);
+
+    if (landing.type === 'unowned_property') {
+      const node = BOARD.NODES[landing.nodeId];
+      UI.showBuyModal(
+        state,
+        node,
+        landing.canAfford,
+        () => {
+          const bought = Engine.buyProperty(state, node.id);
+          if (bought.ok) {
+            UI.showToast(`購入 ${node.name} -${UI.formatMoney(node.price)}`, 'loss');
+            addLog(`${player.name} 購入 ${node.name}（${UI.formatMoney(node.price)}）。`);
+            if (State.hasRegionMonopoly(state, player.id, node.region)) {
+              const regionName = BOARD.REGIONS[node.region].name;
+              UI.showToast(`👑 獨佔「${regionName}」區！過路費 1.5 倍！`, 'gain');
+              addLog(`${player.name} 獨佔「${regionName}」區域，過路費提升為 1.5 倍！`);
+            }
+          }
+          renderAll();
+        },
+        () => {
+          addLog(`${player.name} 放棄購買 ${node.name}。`);
+          renderAll();
+        }
+      );
+      return;
+    }
+
+    if (landing.type === 'own_property') {
+      const node = BOARD.NODES[landing.nodeId];
+      const prop = state.properties[node.id];
+      if (prop.level >= State.CONFIG.maxLevel) {
+        UI.showInfoModal(
+          `${node.name}（最高等級）`,
+          `這裡已經是你建造的頂級地標（${BOARD.LEVEL_LABELS[prop.level]}），無須再升級！`,
+          '確認'
+        );
+        return;
+      }
+      UI.showUpgradeModal(
+        state,
+        node,
+        prop,
+        landing.canUpgrade,
+        () => {
+          const upgraded = Engine.upgradeProperty(state, node.id);
+          if (upgraded.ok) {
+            UI.showToast(
+              `升級 ${node.name} 至 Lv.${upgraded.level} -${UI.formatMoney(node.upgradeCost)}`,
+              'loss'
+            );
+            addLog(
+              `${player.name} 將 ${node.name} 升級為 Lv.${upgraded.level}（${BOARD.LEVEL_LABELS[upgraded.level]}）。`
+            );
+          }
+          renderAll();
+        },
+        () => {
+          addLog(`${player.name} 維持 ${node.name} 目前等級。`);
+          renderAll();
+        }
+      );
+      return;
+    }
+
+    if (landing.type === 'rent') {
+      if (landing.ok) {
+        UI.showToast(
+          `支付過路費 -${UI.formatMoney(landing.rent)} 給 ${landing.ownerName}`,
+          'loss'
+        );
+        addLog(
+          `${player.name} 支付過路費 ${UI.formatMoney(landing.rent)} 給 ${landing.ownerName}。`
+        );
+        renderAll();
+        UI.showInfoModal(
+          `過路費：${landing.name}`,
+          `此地屬於 ${landing.ownerName}，已自動支付過路費 ${UI.formatMoney(landing.rent)}。`,
+          '確認'
+        );
+      } else {
+        addLog(
+          `${player.name} 欠 ${landing.ownerName} 過路費 ${UI.formatMoney(landing.rent)}，需籌措現金。`
+        );
+        renderAll();
+        openDebtIfPending();
+      }
+      return;
+    }
+
+    if (landing.type === 'tax') {
+      if (landing.ok) {
+        UI.showToast(`繳交稅金 -${UI.formatMoney(landing.amount)}`, 'loss');
+        addLog(`${player.name} 繳交${landing.name} ${UI.formatMoney(landing.amount)}。`);
+        renderAll();
+        UI.showInfoModal(
+          landing.name,
+          `已自動繳交稅金 ${UI.formatMoney(landing.amount)}。`,
+          '確認'
+        );
+      } else {
+        addLog(
+          `${player.name} 欠${landing.name} ${UI.formatMoney(landing.amount)}，需籌措現金。`
+        );
+        renderAll();
+        openDebtIfPending();
+      }
+      return;
+    }
+
+    if (landing.type === 'chance' || landing.type === 'fate') {
+      const deckName = landing.type;
+      const card = Engine.drawCard(state, deckName);
+      const effectRes = Engine.applyCard(state, card);
+      addLog(
+        `${player.name} 抽中${deckName === 'fate' ? '命運' : '機會'}卡「${card.title}」：${card.text}`
+      );
+      renderAll();
+
+      UI.showCardModal(deckName, card, () => {
+        if (!effectRes.ok && effectRes.pendingDebt) {
+          renderAll();
+          openDebtIfPending();
+          return;
+        }
+        if (effectRes.passedStart) {
+          UI.showToast(
+            `經過起點！領取 ${UI.formatMoney(State.CONFIG.startSalary)}`,
+            'gain'
+          );
+          addLog(
+            `${player.name} 領取經過起點獎金 ${UI.formatMoney(State.CONFIG.startSalary)}。`
+          );
+        }
+        renderAll();
+        if (card.effect && card.effect.type === 'move_to') {
+          resolveCurrentLanding();
+        } else if (card.effect && card.effect.type === 'jail') {
+          UI.showToast(`${player.name} 被送往留置所！`, 'loss');
+        }
+      });
+      return;
+    }
+
+    if (landing.type === 'rest') {
+      UI.showToast(`在${landing.name}悠閒休息！`);
+      renderAll();
+      return;
+    }
+
+    if (landing.type === 'jail') {
+      if (landing.justVisiting) {
+        UI.showToast('只是探監參觀，平安無事。');
+      }
+      renderAll();
+      return;
+    }
+
+    // start or fallback
+    renderAll();
+  }
+
+  function handleEndTurn() {
+    const { Engine, UI } = getNS();
+    if (!state || isRolling || state.phase !== 'ACTION') return;
+
+    Engine.nextTurn(state);
+    const nextPlayer = getActivePlayer();
+    if (nextPlayer) {
+      addLog(`—— 第 ${state.turnNumber} 回合：輪到 ${nextPlayer.name} ——`);
+      UI.showToast(`輪到 ${nextPlayer.name} 擲骰子！`);
+    }
+    renderAll();
+  }
+
+  function bindSetupEvents() {
+    const { UI } = getNS();
+    const countBtns = document.querySelectorAll('.count-btn');
+    for (let i = 0; i < countBtns.length; i++) {
+      countBtns[i].addEventListener('click', () => {
+        const count = parseInt(countBtns[i].getAttribute('data-count'), 10);
+        for (let j = 0; j < countBtns.length; j++) {
+          const isActive = countBtns[j] === countBtns[i];
+          countBtns[j].classList.toggle('active', isActive);
+          countBtns[j].setAttribute('aria-pressed', isActive ? 'true' : 'false');
+        }
+        UI.renderSetupRows(count);
+      });
+    }
+
+    const startBtn = document.getElementById('start-game-btn');
+    if (startBtn) {
+      startBtn.addEventListener('click', startGame);
+    }
+
+    UI.renderSetupRows(2);
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    bindSetupEvents();
+  });
+})();

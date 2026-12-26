@@ -1,0 +1,1296 @@
+(function (global) {
+  'use strict';
+
+  const hasWindow = typeof window !== 'undefined';
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+
+  const DEFAULT_PLAYERS = [
+    { name: '玩家 1', color: '#e05a47', token: '🚗' },
+    { name: '玩家 2', color: '#2b82c9', token: '🛵' },
+    { name: '玩家 3', color: '#2f9e66', token: '🚂' },
+    { name: '玩家 4', color: '#d9822b', token: '🚢' },
+  ];
+
+  const TOKEN_OPTIONS = ['🚗', '🛵', '🚂', '🚢', '✈️', '🧋', '🐢', '🐻'];
+
+  const SPECIAL_STYLE = {
+    start: { fill: '#16a34a', text: '起', label: '起點' },
+    chance: { fill: '#f59e0b', text: '機', label: '機會' },
+    fate: { fill: '#2563eb', text: '命', label: '命運' },
+    tax: { fill: '#dc2626', text: '稅', label: '所得稅' },
+    rest: { fill: '#0891b2', text: '休', label: '休憩站' },
+    jail: { fill: '#475569', text: '獄', label: '留置所' },
+  };
+
+  // Manual label offsets (dx, dy) for crowded northern/central nodes to guarantee legibility
+  const LABEL_OFFSETS = {
+    start: { dx: 0, dy: -16 },
+    keelung: { dx: 26, dy: -6 },
+    taipei: { dx: 28, dy: 4 },
+    new_taipei: { dx: -24, dy: -14 },
+    jail: { dx: -20, dy: -15 },
+    taoyuan: { dx: -28, dy: -4 },
+    fate_3: { dx: 0, dy: -14 },
+    hsinchu_county: { dx: 30, dy: 4 },
+    hsinchu_city: { dx: -28, dy: 6 },
+    miaoli: { dx: -26, dy: 4 },
+    chance_3: { dx: -20, dy: -12 },
+    taichung: { dx: -28, dy: 2 },
+    changhua: { dx: -28, dy: 4 },
+    nantou: { dx: 0, dy: 20 },
+    yunlin: { dx: -28, dy: 4 },
+    tax_1: { dx: -22, dy: -4 },
+    chiayi_city: { dx: 26, dy: -4 },
+    chiayi_county: { dx: -28, dy: 8 },
+    fate_2: { dx: -20, dy: 4 },
+    tainan: { dx: -28, dy: 4 },
+    kaohsiung: { dx: -28, dy: 4 },
+    pingtung: { dx: 28, dy: 4 },
+    rest: { dx: 0, dy: 20 },
+    chance_2: { dx: 22, dy: 4 },
+    taitung: { dx: 28, dy: 4 },
+    fate_1: { dx: 22, dy: 4 },
+    hualien: { dx: 28, dy: 4 },
+    yilan: { dx: 28, dy: 4 },
+    chance_1: { dx: 24, dy: 0 },
+    lienchiang: { dx: 0, dy: 28 },
+    kinmen: { dx: 0, dy: 28 },
+    penghu: { dx: 0, dy: 34 },
+  };
+
+  function getDeps() {
+    const ns = (hasWindow && window.TaiwanMonopoly) || {};
+    return {
+      TAIWAN_PATHS: ns.TAIWAN_PATHS,
+      BOARD: ns.BOARD,
+      State: ns.State,
+    };
+  }
+
+  function formatMoney(amount) {
+    const num = Math.round(Number(amount) || 0);
+    return `$${num.toLocaleString('en-US')}`;
+  }
+
+  function escapeHtml(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function svgEl(tag, attrs) {
+    const el = document.createElementNS(SVG_NS, tag);
+    if (attrs) {
+      const keys = Object.keys(attrs);
+      for (let i = 0; i < keys.length; i++) {
+        const k = keys[i];
+        if (attrs[k] != null) {
+          el.setAttribute(k, String(attrs[k]));
+        }
+      }
+    }
+    return el;
+  }
+
+  function blendWithWhite(hex, ratio) {
+    const clean = String(hex || '#eef6e8').replace('#', '');
+    if (clean.length !== 6) return '#eef6e8';
+    const r = parseInt(clean.slice(0, 2), 16);
+    const g = parseInt(clean.slice(2, 4), 16);
+    const b = parseInt(clean.slice(4, 6), 16);
+    const nr = Math.round(r + (255 - r) * ratio);
+    const ng = Math.round(g + (255 - g) * ratio);
+    const nb = Math.round(b + (255 - b) * ratio);
+    return `rgb(${nr}, ${ng}, ${nb})`;
+  }
+
+  function buildEdgePathD(fromCoord, toCoord, edge) {
+    const x1 = fromCoord.x;
+    const y1 = fromCoord.y;
+    const x2 = toCoord.x;
+    const y2 = toCoord.y;
+
+    if (edge.kind === 'sea') {
+      const mx = (x1 + x2) / 2;
+      const my = (y1 + y2) / 2;
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const curveOffset = Math.min(48, Math.hypot(dx, dy) * 0.14);
+      return `M${x1},${y1} Q${mx - curveOffset * 0.25},${my - curveOffset} ${x2},${y2}`;
+    }
+
+    if (edge.kind === 'branch') {
+      const mx = (x1 + x2) / 2;
+      const my = (y1 + y2) / 2;
+      return `M${x1},${y1} Q${mx + 8},${my - 10} ${x2},${y2}`;
+    }
+
+    return `M${x1},${y1} L${x2},${y2}`;
+  }
+
+  function ensureSvgLayers(svg) {
+    let insetsLayer = svg.querySelector('.layer-insets');
+    if (insetsLayer) {
+      return {
+        insetsLayer,
+        countiesLayer: svg.querySelector('.layer-counties'),
+        routesLayer: svg.querySelector('.layer-routes'),
+        nodesLayer: svg.querySelector('.layer-nodes'),
+        tokensLayer: svg.querySelector('.layer-tokens'),
+      };
+    }
+
+    const { TAIWAN_PATHS } = getDeps();
+    if (TAIWAN_PATHS && TAIWAN_PATHS.viewBox) {
+      svg.setAttribute('viewBox', TAIWAN_PATHS.viewBox);
+    }
+
+    svg.innerHTML = '';
+    insetsLayer = svgEl('g', { class: 'layer-insets' });
+    const countiesLayer = svgEl('g', { class: 'layer-counties' });
+    const routesLayer = svgEl('g', { class: 'layer-routes' });
+    const nodesLayer = svgEl('g', { class: 'layer-nodes' });
+    const tokensLayer = svgEl('g', { class: 'layer-tokens' });
+
+    // Static offshore inset boxes
+    const insets = (TAIWAN_PATHS && TAIWAN_PATHS.insets) || [];
+    for (let i = 0; i < insets.length; i++) {
+      const box = insets[i];
+      insetsLayer.appendChild(
+        svgEl('rect', {
+          class: 'island-inset',
+          x: box.x,
+          y: box.y,
+          width: box.w,
+          height: box.h,
+          rx: 12,
+          ry: 12,
+        })
+      );
+      const label = svgEl('text', {
+        class: 'island-inset-label',
+        x: box.x + 12,
+        y: box.y + 20,
+      });
+      label.textContent = box.label;
+      insetsLayer.appendChild(label);
+    }
+
+    // Static county polygons (updated dynamically for fills/classes)
+    const counties = (TAIWAN_PATHS && TAIWAN_PATHS.counties) || {};
+    const countyIds = Object.keys(counties);
+    for (let i = 0; i < countyIds.length; i++) {
+      const cid = countyIds[i];
+      const county = counties[cid];
+      const path = svgEl('path', {
+        class: 'county-shape',
+        d: county.d,
+        'data-node-id': cid,
+      });
+      const title = svgEl('title');
+      title.textContent = county.name;
+      path.appendChild(title);
+      countiesLayer.appendChild(path);
+    }
+
+    svg.appendChild(insetsLayer);
+    svg.appendChild(countiesLayer);
+    svg.appendChild(routesLayer);
+    svg.appendChild(nodesLayer);
+    svg.appendChild(tokensLayer);
+
+    return {
+      insetsLayer,
+      countiesLayer,
+      routesLayer,
+      nodesLayer,
+      tokensLayer,
+    };
+  }
+
+  let mapNodeClickHandler = null;
+
+  function renderMap(state, options) {
+    const svg = document.getElementById('map-svg');
+    if (!svg) return;
+
+    const { TAIWAN_PATHS, BOARD, State } = getDeps();
+    if (!TAIWAN_PATHS || !BOARD || !State) return;
+
+    const opts = options || {};
+    if (typeof opts.onNodeClick === 'function') {
+      mapNodeClickHandler = opts.onNodeClick;
+    }
+
+    const { countiesLayer, routesLayer, nodesLayer, tokensLayer } =
+      ensureSvgLayers(svg);
+
+    if (!svg.dataset.clickBound) {
+      svg.addEventListener('click', (evt) => {
+        const target = evt.target.closest('[data-node-id]');
+        if (!target || typeof mapNodeClickHandler !== 'function') return;
+        const nodeId = target.getAttribute('data-node-id');
+        if (nodeId) mapNodeClickHandler(nodeId);
+      });
+      svg.dataset.clickBound = 'true';
+    }
+
+    const activePlayer =
+      state && state.players ? state.players[state.activePlayerIndex] : null;
+    const playerById = {};
+    if (state && state.players) {
+      for (let i = 0; i < state.players.length; i++) {
+        playerById[state.players[i].id] = state.players[i];
+      }
+    }
+
+    const highlightSet = new Set(opts.highlightEdges || []);
+
+    // 1. Update county fills & classes
+    const countyPaths = countiesLayer.querySelectorAll('.county-shape');
+    for (let i = 0; i < countyPaths.length; i++) {
+      const path = countyPaths[i];
+      const cid = path.getAttribute('data-node-id');
+      const node = BOARD.NODES[cid];
+      const prop = state && state.properties ? state.properties[cid] : null;
+      const region = node && node.region ? BOARD.REGIONS[node.region] : null;
+      const owner = prop && prop.ownerId ? playerById[prop.ownerId] : null;
+      const isMonopoly =
+        owner && node && node.region
+          ? State.hasRegionMonopoly(state, owner.id, node.region)
+          : false;
+
+      if (owner) {
+        path.style.fill = blendWithWhite(owner.color, 0.52);
+        path.style.stroke = isMonopoly ? '#d97706' : owner.color;
+      } else if (region) {
+        path.style.fill = blendWithWhite(region.color, 0.78);
+        path.style.stroke = '';
+      } else {
+        path.style.fill = '#eef6e8';
+        path.style.stroke = '';
+      }
+
+      path.classList.toggle('is-owned', Boolean(owner));
+      path.classList.toggle('is-monopoly', Boolean(isMonopoly));
+      path.classList.toggle(
+        'is-active-node',
+        Boolean(activePlayer && activePlayer.nodeId === cid)
+      );
+    }
+
+    // 2. Render routes (deduplicated undirected edges)
+    routesLayer.innerHTML = '';
+    const coords = TAIWAN_PATHS.nodeCoords || {};
+    const seenPairs = new Set();
+    const edgeFromIds = Object.keys(BOARD.EDGES);
+    for (let i = 0; i < edgeFromIds.length; i++) {
+      const fromId = edgeFromIds[i];
+      const edges = BOARD.EDGES[fromId] || [];
+      for (let j = 0; j < edges.length; j++) {
+        const edge = edges[j];
+        const toId = edge.to;
+        const fromCoord = coords[fromId];
+        const toCoord = coords[toId];
+        if (!fromCoord || !toCoord) continue;
+
+        const pairKey = [fromId, toId].sort().join('--');
+        const dirKey = `${fromId}->${toId}`;
+        const revDirKey = `${toId}->${fromId}`;
+        const isHighlighted =
+          highlightSet.has(dirKey) || highlightSet.has(revDirKey);
+
+        if (seenPairs.has(pairKey) && !isHighlighted) continue;
+        seenPairs.add(pairKey);
+
+        const kindClass =
+          edge.kind === 'sea'
+            ? 'route-sea'
+            : edge.kind === 'branch'
+              ? 'route-branch'
+              : 'route-main';
+        const line = svgEl('path', {
+          class: `route-line ${kindClass}${isHighlighted ? ' is-highlighted' : ''}`,
+          d: buildEdgePathD(fromCoord, toCoord, edge),
+        });
+        routesLayer.appendChild(line);
+      }
+    }
+
+    // 3. Render nodes, labels, prices, level badges, monopoly crowns
+    nodesLayer.innerHTML = '';
+    const nodeIds = Object.keys(BOARD.NODES);
+    for (let i = 0; i < nodeIds.length; i++) {
+      const nodeId = nodeIds[i];
+      const node = BOARD.NODES[nodeId];
+      const pos = coords[nodeId];
+      if (!node || !pos) continue;
+
+      const offset = LABEL_OFFSETS[nodeId] || { dx: 0, dy: 18 };
+      const group = svgEl('g', { 'data-node-id': nodeId });
+
+      if (node.type === 'property') {
+        const prop = state && state.properties ? state.properties[nodeId] : null;
+        const owner = prop && prop.ownerId ? playerById[prop.ownerId] : null;
+        const region = BOARD.REGIONS[node.region];
+        const fill = owner ? owner.color : region ? region.color : '#0d7c92';
+        const isCompact =
+          nodeId === 'hsinchu_city' ||
+          nodeId === 'hsinchu_county' ||
+          nodeId === 'chiayi_city' ||
+          nodeId === 'chiayi_county' ||
+          nodeId === 'taipei' ||
+          nodeId === 'keelung';
+        const pinRadius = isCompact ? 7 : 8.5;
+
+        const pin = svgEl('circle', {
+          class: 'node-pin',
+          cx: pos.x,
+          cy: pos.y,
+          r: pinRadius,
+          fill,
+        });
+        const title = svgEl('title');
+        title.textContent = owner
+          ? `${node.name}（${owner.name} • Lv.${prop.level}）`
+          : `${node.name}（${formatMoney(node.price)}）`;
+        pin.appendChild(title);
+        group.appendChild(pin);
+
+        // Monopoly crown
+        if (owner && State.hasRegionMonopoly(state, owner.id, node.region)) {
+          const crown = svgEl('text', {
+            class: 'monopoly-crown',
+            x: pos.x,
+            y: pos.y - pinRadius - 8,
+          });
+          crown.textContent = '👑';
+          group.appendChild(crown);
+        }
+
+        // Level badge inside/above pin
+        if (owner && prop.level > 0) {
+          const lvText = svgEl('text', {
+            class: 'level-badge',
+            x: pos.x,
+            y: pos.y + (offset.dy < 0 ? 15 : -13),
+          });
+          lvText.textContent = `Lv.${prop.level}`;
+          group.appendChild(lvText);
+        }
+
+        // Label
+        const label = svgEl('text', {
+          class: 'node-label',
+          x: pos.x + offset.dx,
+          y: pos.y + offset.dy,
+        });
+        label.textContent = node.name.replace(/(縣|市)$/, '');
+        if (
+          nodeId === 'hsinchu_county' ||
+          nodeId === 'hsinchu_city' ||
+          nodeId === 'chiayi_county' ||
+          nodeId === 'chiayi_city'
+        ) {
+          label.textContent = node.name;
+        }
+        group.appendChild(label);
+
+        if (!owner) {
+          const price = svgEl('text', {
+            class: 'node-price',
+            x: pos.x + offset.dx,
+            y: pos.y + offset.dy + 11,
+          });
+          price.textContent = formatMoney(node.price);
+          group.appendChild(price);
+        }
+      } else {
+        const style = SPECIAL_STYLE[node.type] || {
+          fill: '#0d7c92',
+          text: '•',
+          label: node.name,
+        };
+        const pin = svgEl('circle', {
+          class: 'node-pin node-pin-special',
+          cx: pos.x,
+          cy: pos.y,
+          r: 10,
+          fill: style.fill,
+        });
+        const title = svgEl('title');
+        title.textContent = node.name;
+        pin.appendChild(title);
+        group.appendChild(pin);
+
+        const iconText = svgEl('text', {
+          x: pos.x,
+          y: pos.y + 3.5,
+          fill: '#ffffff',
+          'font-size': '10',
+          'font-weight': '800',
+          'text-anchor': 'middle',
+          'pointer-events': 'none',
+        });
+        iconText.textContent = style.text;
+        group.appendChild(iconText);
+
+        const label = svgEl('text', {
+          class: 'node-label',
+          x: pos.x + offset.dx,
+          y: pos.y + offset.dy,
+          'font-size': '10',
+        });
+        label.textContent = style.label;
+        group.appendChild(label);
+      }
+
+      nodesLayer.appendChild(group);
+    }
+
+    // 4. Render / update player tokens with auto-stagger offsets
+    const alivePlayers = (state && state.players ? state.players : []).filter(
+      (p) => !p.bankrupt
+    );
+    const byNode = {};
+    for (let i = 0; i < alivePlayers.length; i++) {
+      const p = alivePlayers[i];
+      byNode[p.nodeId] = byNode[p.nodeId] || [];
+      byNode[p.nodeId].push(p);
+    }
+
+    const activeTokenIds = new Set();
+    const occupiedNodeIds = Object.keys(byNode);
+    for (let i = 0; i < occupiedNodeIds.length; i++) {
+      const nid = occupiedNodeIds[i];
+      const base = coords[nid];
+      if (!base) continue;
+      const group = byNode[nid];
+      const n = group.length;
+
+      for (let j = 0; j < n; j++) {
+        const p = group[j];
+        activeTokenIds.add(p.id);
+        let ox = 0;
+        let oy = 0;
+        if (n === 2) {
+          ox = j === 0 ? -12 : 12;
+          oy = -4;
+        } else if (n === 3) {
+          const angle = -Math.PI / 2 + (j * 2 * Math.PI) / 3;
+          ox = Math.cos(angle) * 14;
+          oy = Math.sin(angle) * 14;
+        } else if (n >= 4) {
+          ox = j % 2 === 0 ? -12 : 12;
+          oy = j < 2 ? -12 : 12;
+        }
+
+        const tx = base.x + ox;
+        const ty = base.y + oy;
+
+        let tokenEl = tokensLayer.querySelector(
+          `[data-player-id="${p.id}"]`
+        );
+        if (!tokenEl) {
+          tokenEl = svgEl('g', {
+            class: 'player-token',
+            'data-player-id': p.id,
+          });
+          const ring = svgEl('circle', {
+            cx: 0,
+            cy: 0,
+            r: 13,
+            fill: p.color,
+            stroke: '#ffffff',
+            'stroke-width': 2.5,
+          });
+          const emoji = svgEl('text', {
+            x: 0,
+            y: 5,
+            'font-size': '14',
+            'text-anchor': 'middle',
+            'pointer-events': 'none',
+          });
+          emoji.textContent = p.token;
+          tokenEl.appendChild(ring);
+          tokenEl.appendChild(emoji);
+          tokensLayer.appendChild(tokenEl);
+        } else {
+          const ring = tokenEl.querySelector('circle');
+          if (ring) ring.setAttribute('fill', p.color);
+          const emoji = tokenEl.querySelector('text');
+          if (emoji) emoji.textContent = p.token;
+        }
+
+        tokenEl.setAttribute('data-node-id', p.nodeId);
+        tokenEl.setAttribute('transform', `translate(${tx}, ${ty})`);
+        tokenEl.classList.toggle(
+          'is-active',
+          Boolean(activePlayer && activePlayer.id === p.id)
+        );
+        tokenEl.classList.toggle(
+          'is-moving',
+          Boolean(opts.movingPlayerId && opts.movingPlayerId === p.id)
+        );
+      }
+    }
+
+    // Remove tokens for bankrupt players
+    const existingTokens = tokensLayer.querySelectorAll('.player-token');
+    for (let i = 0; i < existingTokens.length; i++) {
+      const pid = existingTokens[i].getAttribute('data-player-id');
+      if (!activeTokenIds.has(pid)) {
+        existingTokens[i].remove();
+      }
+    }
+  }
+
+  function renderSetupRows(count) {
+    const list = document.getElementById('setup-players-list');
+    if (!list) return;
+
+    const existing = list.querySelectorAll('.setup-player-row');
+    const saved = [];
+    for (let i = 0; i < existing.length; i++) {
+      const row = existing[i];
+      const nameInput = row.querySelector('input[type="text"]');
+      const colorInput = row.querySelector('input[type="color"]');
+      const tokenSelect = row.querySelector('select');
+      saved.push({
+        name: nameInput ? nameInput.value : DEFAULT_PLAYERS[i].name,
+        color: colorInput ? colorInput.value : DEFAULT_PLAYERS[i].color,
+        token: tokenSelect ? tokenSelect.value : DEFAULT_PLAYERS[i].token,
+      });
+    }
+
+    list.innerHTML = '';
+    for (let i = 0; i < count; i++) {
+      const preset = saved[i] || DEFAULT_PLAYERS[i];
+      const row = document.createElement('div');
+      row.className = 'setup-player-row';
+
+      const optionsHtml = TOKEN_OPTIONS.map(
+        (tk) =>
+          `<option value="${tk}"${tk === preset.token ? ' selected' : ''}>${tk}</option>`
+      ).join('');
+
+      row.innerHTML = `
+        <span style="font-weight:800;color:#0b4f6c;min-width:26px;">P${i + 1}</span>
+        <input type="text" maxlength="12" value="${escapeHtml(preset.name)}" aria-label="玩家 ${i + 1} 名稱" placeholder="玩家 ${i + 1}" />
+        <input type="color" value="${escapeHtml(preset.color)}" aria-label="玩家 ${i + 1} 代表色" />
+        <select aria-label="玩家 ${i + 1} 棋子">${optionsHtml}</select>
+      `;
+      list.appendChild(row);
+    }
+  }
+
+  function readSetupConfigs() {
+    const list = document.getElementById('setup-players-list');
+    if (!list) return DEFAULT_PLAYERS.slice(0, 2);
+
+    const rows = list.querySelectorAll('.setup-player-row');
+    const configs = [];
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      const nameInput = row.querySelector('input[type="text"]');
+      const colorInput = row.querySelector('input[type="color"]');
+      const tokenSelect = row.querySelector('select');
+      const rawName = nameInput ? nameInput.value.trim() : '';
+      configs.push({
+        id: `p${i + 1}`,
+        name: rawName || DEFAULT_PLAYERS[i].name,
+        color: colorInput ? colorInput.value : DEFAULT_PLAYERS[i].color,
+        token: tokenSelect ? tokenSelect.value : DEFAULT_PLAYERS[i].token,
+      });
+    }
+    return configs;
+  }
+
+  function showSetup() {
+    const setupModal = document.getElementById('setup-modal');
+    const gameApp = document.getElementById('game-app');
+    if (setupModal) {
+      setupModal.classList.remove('hidden');
+      setupModal.setAttribute('aria-hidden', 'false');
+    }
+    if (gameApp) {
+      gameApp.classList.add('hidden');
+      gameApp.setAttribute('aria-hidden', 'true');
+    }
+  }
+
+  function showGameApp() {
+    const setupModal = document.getElementById('setup-modal');
+    const gameApp = document.getElementById('game-app');
+    if (setupModal) {
+      setupModal.classList.add('hidden');
+      setupModal.setAttribute('aria-hidden', 'true');
+    }
+    if (gameApp) {
+      gameApp.classList.remove('hidden');
+      gameApp.setAttribute('aria-hidden', 'false');
+    }
+  }
+
+  function renderSidebar(state, callbacks, uiFlags) {
+    const { BOARD, State } = getDeps();
+    if (!BOARD || !State || !state) return;
+
+    const cb = callbacks || {};
+    const flags = uiFlags || {};
+    const activePlayer = state.players[state.activePlayerIndex];
+    const currentNode = activePlayer ? BOARD.NODES[activePlayer.nodeId] : null;
+
+    // 1. Turn panel
+    const turnPanel = document.getElementById('turn-panel');
+    if (turnPanel && activePlayer) {
+      const dice = state.lastDice || { die1: '?', die2: '?', total: null };
+      const rollingCls = flags.isRolling ? ' is-rolling' : '';
+      const totalHtml =
+        dice.total != null
+          ? `<span class="dice-total">合計 ${dice.total} 點</span>`
+          : `<span class="dice-total">第 ${state.turnNumber} 回合</span>`;
+
+      let primaryActionHtml = '';
+      if (state.phase === 'READY' && activePlayer.inJail) {
+        const canBail = activePlayer.cash >= State.CONFIG.bailCost;
+        primaryActionHtml = `
+          <button type="button" class="btn btn-primary" data-action="pay-bail"${canBail ? '' : ' disabled'}>
+            付 ${formatMoney(State.CONFIG.bailCost)} 保釋並擲骰
+          </button>
+          <button type="button" class="btn btn-secondary" data-action="skip-jail">
+            留置一回合（免費）
+          </button>
+        `;
+      } else if (state.phase === 'READY') {
+        primaryActionHtml = `
+          <button type="button" class="btn btn-primary btn-lg" data-action="roll"${flags.isBusy ? ' disabled' : ''}>
+            🎲 擲骰子
+          </button>
+        `;
+      } else if (state.phase === 'MOVING') {
+        primaryActionHtml = `
+          <button type="button" class="btn btn-primary btn-lg" disabled>
+            移動中…（剩 ${state.stepsRemaining} 步）
+          </button>
+        `;
+      } else if (state.phase === 'WAITING_CHOICE') {
+        primaryActionHtml = `
+          <button type="button" class="btn btn-primary" data-action="open-choice">
+            選擇前進路線
+          </button>
+        `;
+      } else if (state.phase === 'DEBT') {
+        primaryActionHtml = `
+          <button type="button" class="btn btn-danger" data-action="open-debt">
+            處理待清償債務
+          </button>
+        `;
+      } else if (state.phase === 'ACTION') {
+        primaryActionHtml = `
+          <button type="button" class="btn btn-primary btn-lg" data-action="end-turn">
+            結束回合 ▸
+          </button>
+        `;
+      } else if (state.phase === 'GAME_OVER') {
+        primaryActionHtml = `
+          <button type="button" class="btn btn-primary btn-lg" data-action="restart">
+            再玩一局
+          </button>
+        `;
+      }
+
+      const locName = currentNode ? currentNode.name : '未知';
+      turnPanel.innerHTML = `
+        <div class="active-player-badge" style="border-left-color:${escapeHtml(activePlayer.color)}">
+          <span class="active-player-token" aria-hidden="true">${escapeHtml(activePlayer.token)}</span>
+          <div class="active-player-meta">
+            <span class="active-player-name">${escapeHtml(activePlayer.name)}</span>
+            <span class="active-player-sub">目前位置：${escapeHtml(locName)} • 現金 ${formatMoney(activePlayer.cash)}</span>
+          </div>
+        </div>
+        <div class="dice-stage">
+          <span class="die-face${rollingCls}">${dice.die1}</span>
+          <span class="die-face${rollingCls}">${dice.die2}</span>
+          ${totalHtml}
+        </div>
+        <div class="turn-actions">
+          ${primaryActionHtml}
+          <div class="turn-actions-row">
+            <button type="button" class="btn btn-secondary" data-action="view-properties">我的土地清單</button>
+            <button type="button" class="btn btn-secondary" data-action="restart">重新開始</button>
+          </div>
+        </div>
+      `;
+
+      const bind = (selector, fn) => {
+        const btn = turnPanel.querySelector(selector);
+        if (btn && typeof fn === 'function') {
+          btn.addEventListener('click', fn);
+        }
+      };
+      bind('[data-action="roll"]', cb.onRoll);
+      bind('[data-action="pay-bail"]', cb.onPayBail);
+      bind('[data-action="skip-jail"]', cb.onSkipJail);
+      bind('[data-action="end-turn"]', cb.onEndTurn);
+      bind('[data-action="open-choice"]', cb.onOpenChoice);
+      bind('[data-action="open-debt"]', cb.onOpenDebt);
+      bind('[data-action="view-properties"]', cb.onViewProperties);
+      bind('[data-action="restart"]', cb.onRestart);
+    }
+
+    // 2. Players list
+    const playersList = document.getElementById('players-list');
+    if (playersList) {
+      const propIds = Object.keys(state.properties);
+      playersList.innerHTML = state.players
+        .map((p) => {
+          const ownedCount = propIds.filter(
+            (id) => state.properties[id].ownerId === p.id
+          ).length;
+          const netWorth = State.calcPlayerNetWorth(state, p.id);
+          const isActive = activePlayer && activePlayer.id === p.id;
+          const pills = [];
+          if (p.bankrupt) pills.push('<span class="player-status-pill">破產</span>');
+          if (!p.bankrupt && p.inJail)
+            pills.push('<span class="player-status-pill jail">留置中</span>');
+
+          return `
+            <div class="player-card${isActive ? ' is-active' : ''}${p.bankrupt ? ' is-bankrupt' : ''}">
+              <div class="player-card-swatch" style="background:${escapeHtml(p.color)}">${escapeHtml(p.token)}</div>
+              <div class="player-card-info">
+                <div class="player-card-name">
+                  <span>${escapeHtml(p.name)}</span>
+                  ${pills.join('')}
+                </div>
+                <div class="player-card-stats">地產 ${ownedCount} 處 • 總資產 ${formatMoney(netWorth)}</div>
+              </div>
+              <div class="player-card-cash">${formatMoney(p.cash)}</div>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    // 3. Event log (newest first)
+    const eventLog = document.getElementById('event-log');
+    if (eventLog) {
+      const entries = (state.log || []).slice(-40).reverse();
+      if (entries.length === 0) {
+        eventLog.innerHTML = '<li>環島之旅即將展開，請擲骰出發！</li>';
+      } else {
+        eventLog.innerHTML = entries
+          .map((line) => `<li>${escapeHtml(line)}</li>`)
+          .join('');
+      }
+    }
+  }
+
+  function openModal(titleId, innerHtml) {
+    const modal = document.getElementById('action-modal');
+    if (!modal) return;
+    modal.innerHTML = `<div class="modal-card">${innerHtml}</div>`;
+    modal.setAttribute('aria-labelledby', titleId);
+    modal.setAttribute('aria-hidden', 'false');
+    modal.classList.remove('hidden');
+
+    const firstBtn = modal.querySelector('button:not(:disabled)');
+    if (firstBtn && typeof firstBtn.focus === 'function') {
+      firstBtn.focus();
+    }
+  }
+
+  function closeModal() {
+    const modal = document.getElementById('action-modal');
+    if (!modal) return;
+    modal.classList.add('hidden');
+    modal.setAttribute('aria-hidden', 'true');
+    modal.removeAttribute('aria-labelledby');
+    modal.innerHTML = '';
+  }
+
+  function isModalOpen() {
+    const modal = document.getElementById('action-modal');
+    return Boolean(modal && !modal.classList.contains('hidden'));
+  }
+
+  function showJunctionModal(state, options, onChoose) {
+    const { BOARD } = getDeps();
+    const player = state.players[state.activePlayerIndex];
+    const currentNode = BOARD.NODES[player.nodeId];
+    const titleId = 'modal-title-junction';
+
+    const kindLabel = (kind) => {
+      if (kind === 'sea') return '船/機航線';
+      if (kind === 'branch') return '中橫支線';
+      return '環島主線';
+    };
+
+    const buttonsHtml = options
+      .map((opt) => {
+        const fareText =
+          opt.cost > 0 ? `票價 ${formatMoney(opt.cost)}` : '免費';
+        const note = opt.affordable ? '' : '（現金不足）';
+        return `
+          <button
+            type="button"
+            class="btn ${opt.affordable ? 'btn-primary' : 'btn-secondary'}"
+            data-choice="${escapeHtml(opt.to)}"
+            ${opt.affordable ? '' : 'disabled'}
+            style="width:100%;justify-content:space-between;"
+          >
+            <span>${escapeHtml(opt.label)}${note}</span>
+            <span style="font-size:0.82rem;opacity:0.9;">${kindLabel(opt.kind)} • ${fareText}</span>
+          </button>
+        `;
+      })
+      .join('');
+
+    openModal(
+      titleId,
+      `
+        <h2 id="${titleId}" class="modal-title">岔路選擇：${escapeHtml(currentNode.name)}</h2>
+        <p class="modal-desc">${escapeHtml(player.name)} 目前剩餘 <strong>${state.stepsRemaining}</strong> 步，請選擇接下來的路線：</p>
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          ${buttonsHtml}
+        </div>
+      `
+    );
+
+    const modal = document.getElementById('action-modal');
+    const btns = modal.querySelectorAll('[data-choice]');
+    for (let i = 0; i < btns.length; i++) {
+      btns[i].addEventListener('click', () => {
+        const targetId = btns[i].getAttribute('data-choice');
+        closeModal();
+        if (typeof onChoose === 'function') onChoose(targetId);
+      });
+    }
+  }
+
+  function showBuyModal(state, node, canAfford, onBuy, onSkip) {
+    const { BOARD } = getDeps();
+    const region = BOARD.REGIONS[node.region];
+    const player = state.players[state.activePlayerIndex];
+    const titleId = 'modal-title-buy';
+
+    const rentsHtml = node.rents
+      .map(
+        (r, idx) =>
+          `<tr><td>Lv.${idx} ${BOARD.LEVEL_LABELS[idx]}</td><td>${formatMoney(r)}</td></tr>`
+      )
+      .join('');
+
+    openModal(
+      titleId,
+      `
+        <h2 id="${titleId}" class="modal-title">購買土地：${escapeHtml(node.name)}</h2>
+        <p class="modal-desc">
+          區域：<strong style="color:${escapeHtml(region.color)}">${escapeHtml(region.name)}</strong><br />
+          售價：<strong>${formatMoney(node.price)}</strong> • 升級費：${formatMoney(node.upgradeCost)}／級<br />
+          目前現金：<strong>${formatMoney(player.cash)}</strong>
+        </p>
+        <table class="property-list-table">
+          <thead><tr><th>等級</th><th>過路費（未獨佔）</th></tr></thead>
+          <tbody>${rentsHtml}</tbody>
+        </table>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" data-action="skip">先不購買</button>
+          <button type="button" class="btn btn-primary" data-action="buy"${canAfford ? '' : ' disabled'}>
+            ${canAfford ? `購買（${formatMoney(node.price)}）` : '現金不足'}
+          </button>
+        </div>
+      `
+    );
+
+    const modal = document.getElementById('action-modal');
+    modal.querySelector('[data-action="buy"]').addEventListener('click', () => {
+      closeModal();
+      if (typeof onBuy === 'function') onBuy();
+    });
+    modal.querySelector('[data-action="skip"]').addEventListener('click', () => {
+      closeModal();
+      if (typeof onSkip === 'function') onSkip();
+    });
+  }
+
+  function showUpgradeModal(state, node, prop, canUpgrade, onUpgrade, onSkip) {
+    const { BOARD, State } = getDeps();
+    const player = state.players[state.activePlayerIndex];
+    const isMax = prop.level >= State.CONFIG.maxLevel;
+    const isMonopoly = State.hasRegionMonopoly(state, player.id, node.region);
+    const mult = isMonopoly ? State.CONFIG.monopolyMultiplier : 1;
+    const curRent = Math.round(node.rents[prop.level] * mult);
+    const nextRent = isMax
+      ? curRent
+      : Math.round(node.rents[prop.level + 1] * mult);
+    const titleId = 'modal-title-upgrade';
+
+    openModal(
+      titleId,
+      `
+        <h2 id="${titleId}" class="modal-title">升級地產：${escapeHtml(node.name)}</h2>
+        <p class="modal-desc">
+          目前等級：<strong>Lv.${prop.level} ${BOARD.LEVEL_LABELS[prop.level]}</strong>（過路費 ${formatMoney(curRent)}${isMonopoly ? '，含獨佔 1.5x' : ''}）<br />
+          ${
+            isMax
+              ? '此地產已達最高等級（地標）！'
+              : `升級至：<strong>Lv.${prop.level + 1} ${BOARD.LEVEL_LABELS[prop.level + 1]}</strong>（過路費提升為 ${formatMoney(nextRent)}）<br />升級費用：<strong>${formatMoney(node.upgradeCost)}</strong> • 目前現金：${formatMoney(player.cash)}`
+          }
+        </p>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" data-action="skip">維持現狀</button>
+          ${
+            isMax
+              ? ''
+              : `<button type="button" class="btn btn-primary" data-action="upgrade"${canUpgrade ? '' : ' disabled'}>${canUpgrade ? `升級（${formatMoney(node.upgradeCost)}）` : '現金不足'}</button>`
+          }
+        </div>
+      `
+    );
+
+    const modal = document.getElementById('action-modal');
+    const upBtn = modal.querySelector('[data-action="upgrade"]');
+    if (upBtn) {
+      upBtn.addEventListener('click', () => {
+        closeModal();
+        if (typeof onUpgrade === 'function') onUpgrade();
+      });
+    }
+    modal.querySelector('[data-action="skip"]').addEventListener('click', () => {
+      closeModal();
+      if (typeof onSkip === 'function') onSkip();
+    });
+  }
+
+  function showCardModal(deckName, card, onConfirm) {
+    const isFate = deckName === 'fate';
+    const deckLabel = isFate ? '命運' : '機會';
+    const titleId = 'modal-title-card';
+
+    openModal(
+      titleId,
+      `
+        <h2 id="${titleId}" class="modal-title">${deckLabel}事件</h2>
+        <div class="card-flip${isFate ? ' is-fate' : ''}">
+          <div style="font-weight:900;font-size:1.1rem;margin-bottom:6px;">${escapeHtml(card.title)}</div>
+          <div style="font-size:0.95rem;line-height:1.55;">${escapeHtml(card.text)}</div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-primary" data-action="confirm">確認並繼續</button>
+        </div>
+      `
+    );
+
+    const modal = document.getElementById('action-modal');
+    modal
+      .querySelector('[data-action="confirm"]')
+      .addEventListener('click', () => {
+        closeModal();
+        if (typeof onConfirm === 'function') onConfirm();
+      });
+  }
+
+  function showInfoModal(title, desc, btnText, onConfirm) {
+    const titleId = 'modal-title-info';
+    openModal(
+      titleId,
+      `
+        <h2 id="${titleId}" class="modal-title">${escapeHtml(title)}</h2>
+        <p class="modal-desc">${escapeHtml(desc)}</p>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-primary" data-action="ok">${escapeHtml(btnText || '確認')}</button>
+        </div>
+      `
+    );
+
+    const modal = document.getElementById('action-modal');
+    modal.querySelector('[data-action="ok"]').addEventListener('click', () => {
+      closeModal();
+      if (typeof onConfirm === 'function') onConfirm();
+    });
+  }
+
+  function showDebtModal(state, pendingDebt, onSell, onBankrupt) {
+    const { BOARD, State } = getDeps();
+    const player = state.players.find((p) => p.id === pendingDebt.playerId);
+    if (!player) return;
+
+    const creditor = pendingDebt.creditorId
+      ? state.players.find((p) => p.id === pendingDebt.creditorId)
+      : null;
+    const creditorLabel = creditor ? creditor.name : '銀行／政府';
+    const shortfall = Math.max(0, pendingDebt.amount - player.cash);
+
+    const ownedIds = Object.keys(state.properties).filter(
+      (id) => state.properties[id].ownerId === player.id
+    );
+
+    const rowsHtml = ownedIds.length
+      ? ownedIds
+          .map((id) => {
+            const node = BOARD.NODES[id];
+            const prop = state.properties[id];
+            const sellValue = State.calcSellValue(id, prop.level);
+            return `
+              <tr>
+                <td>${escapeHtml(node.name)}</td>
+                <td>Lv.${prop.level} ${BOARD.LEVEL_LABELS[prop.level]}</td>
+                <td>${formatMoney(sellValue)}</td>
+                <td style="text-align:right;">
+                  <button type="button" class="btn btn-secondary" style="padding:5px 10px;font-size:0.82rem;" data-sell="${escapeHtml(id)}">出售</button>
+                </td>
+              </tr>
+            `;
+          })
+          .join('')
+      : '<tr><td colspan="4" style="text-align:center;color:#64748b;">名下已無可出售的土地。</td></tr>';
+
+    const titleId = 'modal-title-debt';
+    openModal(
+      titleId,
+      `
+        <h2 id="${titleId}" class="modal-title" style="color:#c93b3b;">現金不足：待清償債務</h2>
+        <p class="modal-desc">
+          <strong>${escapeHtml(player.name)}</strong> 需支付 <strong>${formatMoney(pendingDebt.amount)}</strong> 給 <strong>${escapeHtml(creditorLabel)}</strong>。<br />
+          目前現金：${formatMoney(player.cash)} • 尚缺：<strong style="color:#c93b3b;">${formatMoney(shortfall)}</strong><br />
+          請出售土地籌措現金（回收價為總投資 70%），或宣告破產。
+        </p>
+        <table class="property-list-table">
+          <thead><tr><th>縣市</th><th>等級</th><th>出售價</th><th></th></tr></thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-danger" data-action="bankrupt">宣告破產</button>
+        </div>
+      `
+    );
+
+    const modal = document.getElementById('action-modal');
+    const sellBtns = modal.querySelectorAll('[data-sell]');
+    for (let i = 0; i < sellBtns.length; i++) {
+      sellBtns[i].addEventListener('click', () => {
+        const nodeId = sellBtns[i].getAttribute('data-sell');
+        if (typeof onSell === 'function') onSell(nodeId);
+      });
+    }
+    modal
+      .querySelector('[data-action="bankrupt"]')
+      .addEventListener('click', () => {
+        if (typeof onBankrupt === 'function') onBankrupt();
+      });
+  }
+
+  function showPropertyDrawer(state, player, onClose) {
+    const { BOARD, State } = getDeps();
+    const ownedIds = Object.keys(state.properties).filter(
+      (id) => state.properties[id].ownerId === player.id
+    );
+
+    const rowsHtml = ownedIds.length
+      ? ownedIds
+          .map((id) => {
+            const node = BOARD.NODES[id];
+            const region = BOARD.REGIONS[node.region];
+            const prop = state.properties[id];
+            const rent = State.calcRent(state, id);
+            const sellVal = State.calcSellValue(id, prop.level);
+            return `
+              <tr>
+                <td><strong>${escapeHtml(node.name)}</strong></td>
+                <td><span style="color:${escapeHtml(region.color)};font-weight:700;">${escapeHtml(region.name)}</span></td>
+                <td>Lv.${prop.level} ${BOARD.LEVEL_LABELS[prop.level]}</td>
+                <td>${formatMoney(rent)}</td>
+                <td>${formatMoney(sellVal)}</td>
+              </tr>
+            `;
+          })
+          .join('')
+      : '<tr><td colspan="5" style="text-align:center;color:#64748b;padding:16px 0;">尚未擁有任何縣市土地。</td></tr>';
+
+    const titleId = 'modal-title-props';
+    openModal(
+      titleId,
+      `
+        <h2 id="${titleId}" class="modal-title">${escapeHtml(player.token)} ${escapeHtml(player.name)} 的土地清單</h2>
+        <p class="modal-desc">共持有 <strong>${ownedIds.length}</strong> 處土地 • 現金 ${formatMoney(player.cash)} • 總資產 ${formatMoney(State.calcPlayerNetWorth(state, player.id))}</p>
+        <table class="property-list-table">
+          <thead><tr><th>縣市</th><th>區域</th><th>等級</th><th>過路費</th><th>出售價</th></tr></thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-primary" data-action="close">關閉</button>
+        </div>
+      `
+    );
+
+    const modal = document.getElementById('action-modal');
+    modal.querySelector('[data-action="close"]').addEventListener('click', () => {
+      closeModal();
+      if (typeof onClose === 'function') onClose();
+    });
+  }
+
+  function showNodeDetailModal(state, nodeId, onClose) {
+    const { BOARD, State } = getDeps();
+    const node = BOARD.NODES[nodeId];
+    if (!node) return;
+
+    const titleId = 'modal-title-node';
+    if (node.type !== 'property') {
+      openModal(
+        titleId,
+        `
+          <h2 id="${titleId}" class="modal-title">${escapeHtml(node.name)}</h2>
+          <p class="modal-desc">特殊功能格，踩到後將觸發對應事件。</p>
+          <div class="modal-actions">
+            <button type="button" class="btn btn-primary" data-action="close">關閉</button>
+          </div>
+        `
+      );
+    } else {
+      const region = BOARD.REGIONS[node.region];
+      const prop = state.properties[node.id];
+      const owner = prop && prop.ownerId
+        ? state.players.find((p) => p.id === prop.ownerId)
+        : null;
+      const monopoly = owner
+        ? State.hasRegionMonopoly(state, owner.id, node.region)
+        : false;
+      const curRent = owner ? State.calcRent(state, node.id) : 0;
+
+      const rentsHtml = node.rents
+        .map(
+          (r, idx) =>
+            `<tr${owner && prop.level === idx ? ' style="background:#e6f6fa;font-weight:700;"' : ''}><td>Lv.${idx} ${BOARD.LEVEL_LABELS[idx]}</td><td>${formatMoney(r)}</td></tr>`
+        )
+        .join('');
+
+      openModal(
+        titleId,
+        `
+          <h2 id="${titleId}" class="modal-title">${escapeHtml(node.name)}</h2>
+          <p class="modal-desc">
+            區域：<strong style="color:${escapeHtml(region.color)}">${escapeHtml(region.name)}</strong><br />
+            擁有者：<strong>${owner ? `${escapeHtml(owner.token)} ${escapeHtml(owner.name)}${monopoly ? '（獨佔 1.5x）' : ''}` : '尚未售出'}</strong><br />
+            地價：${formatMoney(node.price)} • 升級費：${formatMoney(node.upgradeCost)}／級${owner ? ` • 目前過路費：<strong>${formatMoney(curRent)}</strong>` : ''}
+          </p>
+          <table class="property-list-table">
+            <thead><tr><th>等級</th><th>基礎過路費</th></tr></thead>
+            <tbody>${rentsHtml}</tbody>
+          </table>
+          <div class="modal-actions">
+            <button type="button" class="btn btn-primary" data-action="close">關閉</button>
+          </div>
+        `
+      );
+    }
+
+    const modal = document.getElementById('action-modal');
+    modal.querySelector('[data-action="close"]').addEventListener('click', () => {
+      closeModal();
+      if (typeof onClose === 'function') onClose();
+    });
+  }
+
+  function showVictoryModal(state, onRestart) {
+    const { State } = getDeps();
+    const propIds = Object.keys(state.properties);
+    const ranked = state.players.slice().sort((a, b) => {
+      if (a.bankrupt !== b.bankrupt) return a.bankrupt ? 1 : -1;
+      return State.calcPlayerNetWorth(state, b.id) - State.calcPlayerNetWorth(state, a.id);
+    });
+
+    const medals = ['🏆', '🥈', '🥉', '4️⃣'];
+    const rowsHtml = ranked
+      .map((p, idx) => {
+        const ownedCount = propIds.filter(
+          (id) => state.properties[id].ownerId === p.id
+        ).length;
+        const net = State.calcPlayerNetWorth(state, p.id);
+        return `
+          <tr>
+            <td>${medals[idx] || idx + 1}</td>
+            <td><strong>${escapeHtml(p.token)} ${escapeHtml(p.name)}</strong>${p.bankrupt ? ' <span class="player-status-pill">破產</span>' : ''}</td>
+            <td>${ownedCount} 處</td>
+            <td>${formatMoney(p.cash)}</td>
+            <td><strong>${formatMoney(net)}</strong></td>
+          </tr>
+        `;
+      })
+      .join('');
+
+    const winner = ranked[0];
+    const titleId = 'modal-title-victory';
+    openModal(
+      titleId,
+      `
+        <h2 id="${titleId}" class="modal-title" style="text-align:center;">🎉 遊戲結束！${escapeHtml(winner.token)} ${escapeHtml(winner.name)} 獲勝！</h2>
+        <p class="modal-desc" style="text-align:center;">共歷時 <strong>${state.turnNumber}</strong> 回合，最終排名如下：</p>
+        <table class="property-list-table">
+          <thead><tr><th>名次</th><th>玩家</th><th>土地</th><th>現金</th><th>總資產</th></tr></thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+        <div class="modal-actions" style="justify-content:center;">
+          <button type="button" class="btn btn-primary btn-lg" data-action="restart">再玩一局</button>
+        </div>
+      `
+    );
+
+    const modal = document.getElementById('action-modal');
+    modal
+      .querySelector('[data-action="restart"]')
+      .addEventListener('click', () => {
+        closeModal();
+        if (typeof onRestart === 'function') onRestart();
+      });
+  }
+
+  function showToast(message, kind) {
+    const layer = document.getElementById('toast-layer');
+    if (!layer) return;
+
+    const toast = document.createElement('div');
+    toast.className = `toast${kind === 'gain' ? ' is-gain' : kind === 'loss' ? ' is-loss' : ''}`;
+    toast.textContent = message;
+    layer.appendChild(toast);
+
+    setTimeout(() => {
+      toast.remove();
+    }, 2600);
+  }
+
+  const UI = {
+    formatMoney,
+    renderSetupRows,
+    readSetupConfigs,
+    showSetup,
+    showGameApp,
+    renderMap,
+    renderSidebar,
+    openModal,
+    closeModal,
+    isModalOpen,
+    showJunctionModal,
+    showBuyModal,
+    showUpgradeModal,
+    showCardModal,
+    showInfoModal,
+    showDebtModal,
+    showPropertyDrawer,
+    showNodeDetailModal,
+    showVictoryModal,
+    showToast,
+  };
+
+  if (hasWindow) {
+    window.TaiwanMonopoly = window.TaiwanMonopoly || {};
+    window.TaiwanMonopoly.UI = UI;
+  }
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = UI;
+  }
+})(typeof window !== 'undefined' ? window : globalThis);
