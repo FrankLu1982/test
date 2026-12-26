@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>台灣環島大富翁</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- 開局設定視窗 -->
+  <div id="setup-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="setup-title">
+    <div class="modal-card setup-card">
+      <header class="setup-header">
+        <span class="setup-badge" aria-hidden="true">🇹🇼 環島桌遊</span>
+        <h1 id="setup-title" class="setup-title">台灣環島大富翁</h1>
+        <p class="setup-subtitle">選擇 2 至 4 位玩家，自訂名稱、代表色與棋子，踏上 22 縣市環島之旅。</p>
+      </header>
+
+      <div class="setup-section">
+        <span class="setup-label" id="player-count-label">玩家人數</span>
+        <div class="player-count-group" role="group" aria-labelledby="player-count-label">
+          <button type="button" class="count-btn active" data-count="2" aria-pressed="true">2 人</button>
+          <button type="button" class="count-btn" data-count="3" aria-pressed="false">3 人</button>
+          <button type="button" class="count-btn" data-count="4" aria-pressed="false">4 人</button>
+        </div>
+      </div>
+
+      <div class="setup-section">
+        <span class="setup-label">玩家設定（名稱／顏色／棋子）</span>
+        <div id="setup-players-list" class="setup-players-list"></div>
+      </div>
+
+      <div class="setup-footer">
+        <button type="button" id="start-game-btn" class="btn btn-primary btn-lg">開始環島之旅</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 主遊戲畫面 -->
+  <div id="game-app" class="game-app hidden" aria-hidden="true">
+    <main class="map-stage" aria-label="台灣地圖遊戲區">
+      <header class="map-header">
+        <div class="map-brand">
+          <span class="map-brand-title">台灣環島大富翁</span>
+          <span class="map-brand-sub">22 縣市 • 環島與離島航線</span>
+        </div>
+        <div class="map-legend" aria-label="路線圖例">
+          <span class="legend-item"><i class="legend-swatch swatch-main"></i>環島主線</span>
+          <span class="legend-item"><i class="legend-swatch swatch-branch"></i>山線／海線</span>
+          <span class="legend-item"><i class="legend-swatch swatch-sea"></i>離島航線</span>
+        </div>
+      </header>
+
+      <div class="map-viewport">
+        <svg
+          id="map-svg"
+          class="map-svg"
+          viewBox="0 0 820 920"
+          role="img"
+          aria-label="台灣 22 縣市大富翁地圖"
+        ></svg>
+      </div>
+    </main>
+
+    <aside class="sidebar" aria-label="遊戲資訊與操作面板">
+      <section id="turn-panel" class="panel-card turn-panel" aria-label="目前回合操作"></section>
+
+      <section class="panel-card players-panel" aria-labelledby="players-heading">
+        <div class="panel-heading-row">
+          <h2 id="players-heading" class="panel-heading">玩家資產</h2>
+        </div>
+        <div id="players-list" class="players-list"></div>
+      </section>
+
+      <section class="panel-card log-panel" aria-labelledby="log-heading">
+        <div class="panel-heading-row">
+          <h2 id="log-heading" class="panel-heading">環島動態</h2>
+        </div>
+        <ul id="event-log" class="event-log" aria-live="polite"></ul>
+      </section>
+    </aside>
+  </div>
+
+  <!-- 互動視窗（岔路、購買/升級、機會/命運、入獄、債務、地產清單、勝利） -->
+  <div id="action-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-hidden="true"></div>
+
+  <!-- 浮動通知與金額變化提示 -->
+  <div id="toast-layer" class="toast-layer" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- 依相依順序載入腳本 -->
+  <script src="data/taiwan-paths.js"></script>
+  <script src="data/board.js"></script>
+  <script src="data/cards.js"></script>
+  <script src="js/state.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
