@@ -1,0 +1,4735 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>台灣環島大富翁</title>
+  <style>
+/* ==========================================================================
+   台灣環島大富翁 — 海洋主題響應式樣式表
+   無外部 CDN 依賴，使用系統繁體中文字型與純 CSS 漸層海面紋理
+   ========================================================================== */
+
+:root {
+  --font-sans: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+
+  /* 海洋色盤 */
+  --ocean-deep: #0b4f6c;
+  --ocean-mid: #127494;
+  --ocean-teal: #1d96a8;
+  --ocean-shallow: #4cb9c8;
+  --ocean-foam: rgba(235, 251, 255, 0.22);
+
+  /* 介面表面色 */
+  --glass-bg: rgba(248, 252, 255, 0.88);
+  --glass-bg-strong: rgba(255, 255, 255, 0.95);
+  --glass-border: rgba(255, 255, 255, 0.65);
+  --surface-subtle: rgba(14, 78, 104, 0.06);
+
+  /* 文字與對比色 */
+  --text-main: #102a3c;
+  --text-muted: #426075;
+  --text-inverse: #ffffff;
+
+  /* 功能色 */
+  --accent-primary: #0d7c92;
+  --accent-primary-hover: #096173;
+  --accent-warm: #d97706;
+  --accent-danger: #c93b3b;
+  --accent-danger-hover: #a82b2b;
+  --accent-success: #167a57;
+
+  /* 陰影與圓角 */
+  --shadow-sm: 0 2px 8px rgba(6, 42, 60, 0.12);
+  --shadow-md: 0 10px 28px rgba(5, 36, 54, 0.2);
+  --shadow-lg: 0 20px 48px rgba(4, 28, 44, 0.34);
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  font-family: var(--font-sans);
+  color: var(--text-main);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* 台灣海峽與太平洋海洋漸層背景 */
+body {
+  background-color: var(--ocean-deep);
+  background-image:
+    radial-gradient(ellipse 68% 58% at 36% 48%, rgba(92, 206, 222, 0.42) 0%, rgba(29, 150, 168, 0.18) 48%, transparent 74%),
+    radial-gradient(ellipse 46% 40% at 80% 18%, rgba(164, 234, 245, 0.22) 0%, transparent 70%),
+    radial-gradient(ellipse 52% 45% at 15% 86%, rgba(8, 56, 82, 0.55) 0%, transparent 72%),
+    repeating-radial-gradient(circle at 20% 35%, rgba(255, 255, 255, 0.045) 0, rgba(255, 255, 255, 0.045) 2px, transparent 2px, transparent 36px),
+    repeating-linear-gradient(
+      115deg,
+      rgba(255, 255, 255, 0.025) 0px,
+      rgba(255, 255, 255, 0.025) 1px,
+      transparent 1px,
+      transparent 44px
+    ),
+    linear-gradient(155deg, #094561 0%, #0f6b8a 42%, #15879e 74%, #0c5876 100%);
+  background-attachment: fixed;
+  overflow-x: hidden;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* ==========================================================================
+   主遊戲版面：左側地圖區 (~70%) + 右側玻璃側邊欄 (~30%)
+   ========================================================================== */
+
+.game-app {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 31%);
+  gap: 16px;
+  min-height: 100vh;
+  max-width: 1560px;
+  margin: 0 auto;
+  padding: 14px 18px;
+  align-items: start;
+}
+
+.map-stage {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100vh - 28px);
+  position: relative;
+}
+
+.map-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 18px;
+  padding: 8px 14px;
+  margin-bottom: 6px;
+  border-radius: var(--radius-md);
+  background: rgba(6, 48, 68, 0.34);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: var(--text-inverse);
+}
+
+.map-brand {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.map-brand-title {
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+}
+
+.map-brand-sub {
+  font-size: 0.8rem;
+  color: rgba(226, 248, 255, 0.88);
+}
+
+.map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  font-size: 0.78rem;
+  color: rgba(235, 250, 255, 0.94);
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.legend-swatch {
+  display: inline-block;
+  width: 18px;
+  height: 0;
+  border-top-width: 3px;
+  border-top-style: solid;
+}
+
+.swatch-main {
+  border-top-color: #f8fbff;
+}
+
+.swatch-branch {
+  border-top-color: #ffd166;
+  border-top-style: dashed;
+}
+
+.swatch-sea {
+  border-top-color: #7ee8fa;
+  border-top-style: dotted;
+}
+
+.map-viewport {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  padding: 4px 0;
+}
+
+.map-svg {
+  width: 100%;
+  height: auto;
+  max-height: calc(100vh - 96px);
+  display: block;
+  overflow: visible;
+  filter: drop-shadow(0 12px 24px rgba(4, 34, 52, 0.34));
+  user-select: none;
+}
+
+/* ==========================================================================
+   SVG 地圖元素樣式
+   ========================================================================== */
+
+.island-inset {
+  fill: rgba(232, 249, 255, 0.14);
+  stroke: rgba(228, 249, 255, 0.72);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}
+
+.island-inset-label {
+  fill: rgba(240, 252, 255, 0.92);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.county-shape {
+  fill: #eef6e8;
+  stroke: #1f4f63;
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  cursor: pointer;
+  transition:
+    fill 0.2s ease,
+    stroke 0.2s ease,
+    stroke-width 0.2s ease,
+    filter 0.2s ease,
+    transform 0.2s ease;
+}
+
+.county-shape:hover {
+  filter: brightness(1.06) drop-shadow(0 2px 6px rgba(255, 255, 255, 0.45));
+  stroke: #0b2f3d;
+  stroke-width: 2.3;
+}
+
+.county-shape.is-owned {
+  stroke-width: 2;
+}
+
+.county-shape.is-monopoly {
+  stroke: #d97706;
+  stroke-width: 2.6;
+}
+
+.county-shape.is-active-node {
+  filter: brightness(1.08) drop-shadow(0 0 8px rgba(255, 232, 130, 0.75));
+}
+
+/* 路線樣式 */
+.route-line {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.route-main {
+  stroke: rgba(255, 255, 255, 0.86);
+  stroke-width: 3;
+}
+
+.route-branch {
+  stroke: rgba(255, 209, 102, 0.92);
+  stroke-width: 2.6;
+  stroke-dasharray: 7 5;
+}
+
+.route-sea {
+  stroke: rgba(145, 240, 255, 0.92);
+  stroke-width: 2.4;
+  stroke-dasharray: 3 6;
+}
+
+.route-line.is-highlighted {
+  stroke: #ffe066;
+  stroke-width: 4.5;
+  filter: drop-shadow(0 0 6px rgba(255, 224, 102, 0.9));
+}
+
+/* 地圖節點標記與縣市名稱 */
+.node-pin {
+  cursor: pointer;
+  stroke: #ffffff;
+  stroke-width: 2;
+  transition: transform 0.18s ease, r 0.18s ease, filter 0.18s ease;
+}
+
+.node-pin:hover {
+  filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.85));
+}
+
+.node-pin-special {
+  stroke: #102a3c;
+  stroke-width: 2.2;
+}
+
+.node-label {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 700;
+  fill: #102a3c;
+  text-anchor: middle;
+  paint-order: stroke;
+  stroke: rgba(255, 255, 255, 0.94);
+  stroke-width: 3.4px;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.node-price {
+  font-family: var(--font-sans);
+  font-size: 9.5px;
+  font-weight: 700;
+  fill: #0b4f6c;
+  text-anchor: middle;
+  paint-order: stroke;
+  stroke: rgba(255, 255, 255, 0.9);
+  stroke-width: 2.8px;
+  pointer-events: none;
+}
+
+/* 獨佔皇冠與升級徽章 */
+.monopoly-crown {
+  font-size: 14px;
+  text-anchor: middle;
+  dominant-baseline: central;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
+}
+
+.level-badge {
+  font-family: var(--font-sans);
+  font-size: 10px;
+  font-weight: 800;
+  fill: #102a3c;
+  text-anchor: middle;
+  dominant-baseline: central;
+  pointer-events: none;
+  paint-order: stroke;
+  stroke: rgba(255, 255, 255, 0.92);
+  stroke-width: 2.4px;
+}
+
+/* 玩家棋子 */
+.player-token {
+  cursor: pointer;
+  transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.38));
+}
+
+.player-token-inner {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.player-token.is-moving .player-token-inner {
+  animation: pawn-bounce 0.36s ease;
+}
+
+.player-token.is-active {
+  filter: drop-shadow(0 0 8px rgba(255, 240, 150, 0.95)) drop-shadow(0 3px 5px rgba(0, 0, 0, 0.42));
+}
+
+@keyframes pawn-bounce {
+  0% {
+    transform: translateY(0) scale(1);
+  }
+  45% {
+    transform: translateY(-10px) scale(1.16);
+  }
+  100% {
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* ==========================================================================
+   右側玻璃側邊欄
+   ========================================================================== */
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  position: sticky;
+  top: 14px;
+  max-height: calc(100vh - 28px);
+}
+
+.panel-card {
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-lg);
+  padding: 14px 16px;
+  box-shadow: var(--shadow-md);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.panel-heading-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.panel-heading {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: var(--ocean-deep);
+  letter-spacing: 0.03em;
+}
+
+/* 回合控制面板 */
+.turn-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.active-player-badge {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle);
+  border-left: 5px solid var(--accent-primary);
+}
+
+.active-player-token {
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+.active-player-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.active-player-name {
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.active-player-sub {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+/* 骰子顯示區與動畫 */
+.dice-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 58px;
+  padding: 6px 0;
+}
+
+.die-face {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: linear-gradient(145deg, #ffffff 0%, #e7f0f5 100%);
+  border: 2px solid #c5d6e0;
+  box-shadow: 0 4px 10px rgba(10, 48, 68, 0.18), inset 0 2px 0 rgba(255, 255, 255, 0.9);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.65rem;
+  font-weight: 900;
+  color: var(--ocean-deep);
+}
+
+.die-face.is-rolling {
+  animation: dice-tumble 0.45s cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+
+.dice-total {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+@keyframes dice-tumble {
+  0% {
+    transform: rotate(0deg) scale(0.92);
+  }
+  25% {
+    transform: rotate(-18deg) translateY(-6px) scale(1.06);
+  }
+  55% {
+    transform: rotate(16deg) translateY(-3px) scale(1.04);
+  }
+  80% {
+    transform: rotate(-8deg) scale(1.01);
+  }
+  100% {
+    transform: rotate(0deg) scale(1);
+  }
+}
+
+.turn-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.turn-actions-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+/* 玩家列表卡片 */
+.players-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.player-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.78);
+  border: 1.5px solid rgba(18, 86, 114, 0.12);
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+
+.player-card.is-active {
+  background: #ffffff;
+  border-color: var(--accent-primary);
+  box-shadow: 0 4px 12px rgba(13, 124, 146, 0.18);
+  transform: translateX(-2px);
+}
+
+.player-card.is-bankrupt {
+  opacity: 0.52;
+  filter: grayscale(0.75);
+}
+
+.player-card-swatch {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.15rem;
+  color: #ffffff;
+  box-shadow: inset 0 -2px 4px rgba(0, 0, 0, 0.2), 0 2px 6px rgba(0, 0, 0, 0.14);
+}
+
+.player-card-info {
+  min-width: 0;
+}
+
+.player-card-name {
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: var(--text-main);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.player-card-stats {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.player-card-cash {
+  font-size: 0.94rem;
+  font-weight: 800;
+  color: var(--accent-success);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.player-status-pill {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.player-status-pill.jail {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+/* 動態紀錄 */
+.log-panel {
+  flex: 1;
+  min-height: 150px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.event-log {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+  max-height: 220px;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--text-main);
+}
+
+.event-log li {
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.72);
+  border-left: 3px solid var(--ocean-teal);
+}
+
+.event-log li:first-child {
+  background: rgba(255, 255, 255, 0.96);
+  border-left-color: var(--accent-warm);
+  font-weight: 600;
+}
+
+/* ==========================================================================
+   按鈕系統（高對比、可點擊性佳）
+   ========================================================================== */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-family: var(--font-sans);
+  font-size: 0.92rem;
+  font-weight: 700;
+  line-height: 1.2;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid transparent;
+  cursor: pointer;
+  transition: background-color 0.16s ease, transform 0.12s ease, box-shadow 0.16s ease, opacity 0.16s ease;
+}
+
+.btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-sm);
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.btn:focus-visible {
+  outline: 3px solid #ffd166;
+  outline-offset: 2px;
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.btn-lg {
+  font-size: 1.02rem;
+  padding: 13px 20px;
+}
+
+.btn-primary {
+  background: var(--accent-primary);
+  color: var(--text-inverse);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--accent-primary-hover);
+}
+
+.btn-secondary {
+  background: #ffffff;
+  color: var(--ocean-deep);
+  border-color: rgba(13, 92, 118, 0.28);
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background: #edf7fa;
+  border-color: var(--accent-primary);
+}
+
+.btn-danger {
+  background: var(--accent-danger);
+  color: var(--text-inverse);
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: var(--accent-danger-hover);
+}
+
+/* ==========================================================================
+   彈出視窗與開局設定
+   ========================================================================== */
+
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  background: rgba(5, 34, 52, 0.62);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.modal-card {
+  width: 100%;
+  max-width: 520px;
+  max-height: 90vh;
+  overflow-y: auto;
+  background: var(--glass-bg-strong);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  border-radius: var(--radius-lg);
+  padding: 24px 26px;
+  box-shadow: var(--shadow-lg);
+  animation: modal-pop 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes modal-pop {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.setup-card {
+  max-width: 580px;
+}
+
+.setup-header {
+  text-align: center;
+  margin-bottom: 18px;
+}
+
+.setup-badge {
+  display: inline-block;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--accent-primary);
+  background: rgba(13, 124, 146, 0.12);
+  padding: 4px 12px;
+  border-radius: 999px;
+  margin-bottom: 8px;
+}
+
+.setup-title {
+  margin: 0;
+  font-size: 1.75rem;
+  font-weight: 900;
+  color: var(--ocean-deep);
+  letter-spacing: 0.04em;
+}
+
+.setup-subtitle {
+  margin: 6px 0 0;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+.setup-section {
+  margin-bottom: 16px;
+}
+
+.setup-label {
+  display: block;
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: var(--ocean-deep);
+  margin-bottom: 8px;
+}
+
+.player-count-group {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.count-btn {
+  font-family: var(--font-sans);
+  font-size: 0.95rem;
+  font-weight: 800;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 2px solid rgba(13, 92, 118, 0.22);
+  background: #f4fafc;
+  color: var(--ocean-deep);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.count-btn:hover {
+  border-color: var(--accent-primary);
+}
+
+.count-btn.active {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: #ffffff;
+}
+
+.setup-players-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.setup-player-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: var(--radius-sm);
+  background: #f3f9fb;
+  border: 1px solid rgba(13, 92, 118, 0.14);
+}
+
+.setup-player-row input[type="text"],
+.setup-player-row select {
+  font-family: var(--font-sans);
+  font-size: 0.9rem;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1.5px solid rgba(13, 92, 118, 0.24);
+  background: #ffffff;
+  color: var(--text-main);
+}
+
+.setup-player-row input[type="color"] {
+  width: 36px;
+  height: 34px;
+  padding: 2px;
+  border: 1.5px solid rgba(13, 92, 118, 0.24);
+  border-radius: 8px;
+  background: #ffffff;
+  cursor: pointer;
+}
+
+.setup-footer {
+  margin-top: 20px;
+}
+
+.setup-footer .btn {
+  width: 100%;
+}
+
+/* 動作視窗內部通用排版 */
+.modal-title {
+  margin: 0 0 8px;
+  font-size: 1.28rem;
+  font-weight: 900;
+  color: var(--ocean-deep);
+}
+
+.modal-desc {
+  margin: 0 0 16px;
+  font-size: 0.94rem;
+  line-height: 1.55;
+  color: var(--text-muted);
+}
+
+.modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.card-flip {
+  padding: 16px 18px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(145deg, #fffdf4 0%, #fef3c7 100%);
+  border: 2px solid #f59e0b;
+  color: #451a03;
+  animation: card-flip-in 0.32s ease;
+}
+
+.card-flip.is-fate {
+  background: linear-gradient(145deg, #f4f8ff 0%, #dbeafe 100%);
+  border-color: #2563eb;
+  color: #172554;
+}
+
+@keyframes card-flip-in {
+  from {
+    opacity: 0;
+    transform: rotateY(75deg) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: rotateY(0deg) scale(1);
+  }
+}
+
+.property-list-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+.property-list-table th,
+.property-list-table td {
+  padding: 8px 6px;
+  border-bottom: 1px solid rgba(13, 92, 118, 0.14);
+  text-align: left;
+}
+
+.property-list-table th {
+  font-weight: 800;
+  color: var(--ocean-deep);
+}
+
+/* ==========================================================================
+   浮動通知 (Toast / 金額變化)
+   ========================================================================== */
+
+.toast-layer {
+  position: fixed;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+  width: min(92vw, 420px);
+}
+
+.toast {
+  padding: 9px 16px;
+  border-radius: 999px;
+  background: rgba(8, 42, 60, 0.92);
+  color: #ffffff;
+  font-size: 0.88rem;
+  font-weight: 700;
+  box-shadow: var(--shadow-md);
+  animation: toast-in 0.24s ease;
+  text-align: center;
+}
+
+.toast.is-gain {
+  background: rgba(16, 115, 79, 0.95);
+}
+
+.toast.is-loss {
+  background: rgba(178, 46, 46, 0.95);
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* ==========================================================================
+   響應式設計：<= 900px 將側邊欄堆疊至地圖下方
+   ========================================================================== */
+
+@media (max-width: 900px) {
+  .game-app {
+    grid-template-columns: 1fr;
+    padding: 10px 12px 20px;
+    gap: 12px;
+  }
+
+  .map-stage {
+    min-height: auto;
+  }
+
+  .map-svg {
+    max-height: 70vh;
+  }
+
+  .sidebar {
+    position: static;
+    max-height: none;
+  }
+
+  .event-log {
+    max-height: 190px;
+  }
+
+  .setup-player-row {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    gap: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+</style>
+</head>
+<body>
+  <!-- 開局設定視窗 -->
+  <div id="setup-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="setup-title">
+    <div class="modal-card setup-card">
+      <header class="setup-header">
+        <span class="setup-badge" aria-hidden="true">🇹🇼 環島桌遊</span>
+        <h1 id="setup-title" class="setup-title">台灣環島大富翁</h1>
+        <p class="setup-subtitle">選擇 2 至 4 位玩家，自訂名稱、代表色與棋子，踏上 22 縣市環島之旅。</p>
+      </header>
+
+      <div class="setup-section">
+        <span class="setup-label" id="player-count-label">玩家人數</span>
+        <div class="player-count-group" role="group" aria-labelledby="player-count-label">
+          <button type="button" class="count-btn active" data-count="2" aria-pressed="true">2 人</button>
+          <button type="button" class="count-btn" data-count="3" aria-pressed="false">3 人</button>
+          <button type="button" class="count-btn" data-count="4" aria-pressed="false">4 人</button>
+        </div>
+      </div>
+
+      <div class="setup-section">
+        <span class="setup-label">玩家設定（名稱／顏色／棋子）</span>
+        <div id="setup-players-list" class="setup-players-list"></div>
+      </div>
+
+      <div class="setup-footer">
+        <button type="button" id="start-game-btn" class="btn btn-primary btn-lg">開始環島之旅</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 主遊戲畫面 -->
+  <div id="game-app" class="game-app hidden" aria-hidden="true">
+    <main class="map-stage" aria-label="台灣地圖遊戲區">
+      <header class="map-header">
+        <div class="map-brand">
+          <span class="map-brand-title">台灣環島大富翁</span>
+          <span class="map-brand-sub">22 縣市 • 環島與離島航線</span>
+        </div>
+        <div class="map-legend" aria-label="路線圖例">
+          <span class="legend-item"><i class="legend-swatch swatch-main"></i>環島主線</span>
+          <span class="legend-item"><i class="legend-swatch swatch-branch"></i>山線／海線</span>
+          <span class="legend-item"><i class="legend-swatch swatch-sea"></i>離島航線</span>
+        </div>
+      </header>
+
+      <div class="map-viewport">
+        <svg
+          id="map-svg"
+          class="map-svg"
+          viewBox="0 0 820 920"
+          role="img"
+          aria-label="台灣 22 縣市大富翁地圖"
+        ></svg>
+      </div>
+    </main>
+
+    <aside class="sidebar" aria-label="遊戲資訊與操作面板">
+      <section id="turn-panel" class="panel-card turn-panel" aria-label="目前回合操作"></section>
+
+      <section class="panel-card players-panel" aria-labelledby="players-heading">
+        <div class="panel-heading-row">
+          <h2 id="players-heading" class="panel-heading">玩家資產</h2>
+        </div>
+        <div id="players-list" class="players-list"></div>
+      </section>
+
+      <section class="panel-card log-panel" aria-labelledby="log-heading">
+        <div class="panel-heading-row">
+          <h2 id="log-heading" class="panel-heading">環島動態</h2>
+        </div>
+        <ul id="event-log" class="event-log" aria-live="polite"></ul>
+      </section>
+    </aside>
+  </div>
+
+  <!-- 互動視窗（岔路、購買/升級、機會/命運、入獄、債務、地產清單、勝利） -->
+  <div id="action-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-hidden="true"></div>
+
+  <!-- 浮動通知與金額變化提示 -->
+  <div id="toast-layer" class="toast-layer" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- 依相依順序載入腳本 -->
+  <script>
+/* === data/taiwan-paths.js === */
+/*
+ * Simplified real Taiwan 22-county/city SVG map data.
+ * Source: g0v/twgeojson (twCounty2010merge.topo.json), projected north-up into 820x920.
+ * Offshore islands (Lienchiang, Kinmen, Penghu) are placed in western inset boxes.
+ */
+(function (global) {
+  const TAIWAN_PATHS = {
+  "viewBox": "0 0 820 920",
+  "counties": {
+    "taipei": {
+      "name": "台北市",
+      "d": "M621.9,78.8L624.8,82.4L627.0,82.4L627.1,86.6L625.7,89.0L628.1,89.9L629.8,94.5L631.5,96.1L630.1,102.6L636.4,105.8L636.9,108.1L634.2,113.4L635.4,114.3L634.3,117.1L635.5,119.0L641.6,121.9L644.8,121.5L644.6,123.0L637.7,122.4L635.8,124.4L631.6,124.0L630.2,125.0L630.7,133.9L634.9,136.2L630.0,137.8L625.2,136.3L622.3,136.8L613.3,123.9L611.3,123.3L607.5,126.3L606.3,120.0L609.7,117.0L610.5,111.6L609.5,108.8L606.6,105.5L601.7,104.4L599.7,102.7L600.2,99.6L609.6,87.5L613.3,88.5L613.7,86.1L618.3,83.8Z",
+      "cx": 620.5,
+      "cy": 108.8
+    },
+    "new_taipei": {
+      "name": "新北市",
+      "d": "M604.7,205.6L603.4,200.3L598.2,198.0L592.4,184.8L598.1,179.0L595.7,176.9L595.2,172.9L592.5,169.8L591.0,169.7L590.7,167.3L588.0,165.5L585.9,165.4L581.5,167.5L575.8,164.9L577.3,161.9L575.6,159.6L577.5,158.4L575.6,156.8L574.8,153.9L572.9,154.1L570.1,152.0L571.3,150.0L569.5,148.2L571.0,146.6L569.1,143.0L572.5,141.3L571.6,133.6L574.9,132.6L580.6,134.0L587.7,128.7L586.7,124.6L589.9,124.2L587.0,121.4L586.9,116.4L582.3,112.8L577.6,113.1L575.7,108.7L566.2,105.6L565.2,103.8L563.8,104.2L561.9,102.5L562.1,100.7L566.7,98.7L572.8,99.0L584.4,94.1L590.1,88.8L588.7,87.4L589.3,84.0L595.9,76.7L597.7,70.3L603.2,68.4L604.5,65.1L611.8,60.9L614.9,60.9L617.8,58.7L622.1,59.5L623.8,58.1L626.1,58.0L634.5,62.8L637.9,67.0L638.1,71.8L640.0,73.9L641.7,73.9L642.3,77.4L646.1,80.6L650.9,79.3L651.3,80.5L649.3,83.7L650.8,85.9L654.3,87.0L647.5,91.7L636.5,95.5L640.1,98.3L641.3,104.4L649.9,111.5L655.1,112.4L659.3,116.0L665.9,115.0L668.8,111.9L667.2,109.9L665.7,109.9L664.5,102.8L668.2,100.1L671.8,101.9L673.6,101.4L675.1,98.9L674.7,96.4L678.6,96.8L678.3,99.5L679.6,99.8L683.1,98.0L688.8,99.5L697.1,99.7L699.5,100.8L700.8,103.6L698.7,108.3L702.4,113.3L701.7,117.6L702.7,120.7L705.5,123.5L712.8,122.4L718.8,125.9L718.5,127.8L716.5,128.0L710.0,132.5L709.4,131.4L705.3,131.3L696.3,134.5L693.2,137.2L684.3,137.9L682.7,142.1L685.7,146.2L680.9,151.0L678.0,151.4L676.6,150.6L670.1,154.6L670.4,158.2L668.7,160.3L661.5,163.4L659.0,162.7L649.7,169.9L649.8,171.9L647.3,172.4L645.7,171.5L643.9,173.2L640.9,172.4L640.6,173.5L636.3,173.7L636.3,176.8L629.3,178.7L630.1,182.2L628.3,186.4L629.8,188.0L629.4,192.5L627.9,194.6L626.2,194.1L624.3,196.1L618.4,198.1L616.9,202.2L614.2,203.3L611.6,203.1L607.4,205.7ZM621.9,78.8L618.3,83.8L613.7,86.1L613.3,88.5L609.6,87.5L600.2,99.6L599.7,102.7L601.7,104.4L606.6,105.5L609.5,108.8L610.5,111.6L609.7,117.0L606.3,120.0L607.5,126.3L611.3,123.3L613.3,123.9L622.3,136.8L625.2,136.3L630.0,137.8L634.9,136.2L630.7,133.9L630.2,125.0L631.6,124.0L635.8,124.4L637.7,122.4L644.6,123.0L644.8,121.5L641.6,121.9L635.5,119.0L634.3,117.1L635.4,114.3L634.2,113.4L636.9,108.1L636.4,105.8L630.1,102.6L631.5,96.1L629.8,94.5L628.1,89.9L625.7,89.0L627.1,86.6L627.0,82.4L624.8,82.4Z",
+      "cx": 628.6,
+      "cy": 129.1
+    },
+    "keelung": {
+      "name": "基隆市",
+      "d": "M674.7,96.4L675.1,98.9L673.6,101.4L671.8,101.9L668.2,100.1L664.5,102.8L665.7,109.9L667.2,109.9L668.8,111.9L665.9,115.0L665.2,114.4L661.8,116.1L659.3,116.0L655.1,112.4L649.9,111.5L641.3,104.4L640.1,98.3L636.5,95.5L647.5,91.7L654.3,87.0L653.9,89.5L657.8,89.5L662.7,91.5L666.1,89.8Z",
+      "cx": 656.2,
+      "cy": 100.9
+    },
+    "taoyuan": {
+      "name": "桃園市",
+      "d": "M562.1,100.7L561.9,102.5L563.8,104.2L565.2,103.8L566.2,105.6L575.7,108.7L577.6,113.1L582.3,112.8L586.9,116.4L587.0,121.4L589.9,124.2L586.7,124.6L587.7,128.7L580.6,134.0L574.9,132.6L571.6,133.6L572.5,141.3L569.1,143.0L571.0,146.6L569.5,148.2L571.3,150.0L570.1,152.0L572.9,154.1L574.8,153.9L575.6,156.8L577.5,158.4L575.6,159.6L577.3,161.9L575.8,164.9L581.5,167.5L585.9,165.4L588.0,165.5L590.7,167.3L591.0,169.7L592.5,169.8L595.2,172.9L595.7,176.9L598.1,179.0L592.4,184.8L598.2,198.0L603.4,200.3L604.7,205.6L600.3,205.7L597.7,209.5L598.5,211.0L593.4,221.6L590.1,222.2L588.0,225.0L584.6,226.2L579.4,222.3L578.4,218.9L579.9,215.7L578.3,215.1L577.0,212.4L577.3,207.3L574.3,206.4L574.1,204.2L569.6,199.8L566.5,201.1L565.6,200.2L567.3,194.7L565.4,192.1L567.3,186.4L566.0,184.5L557.0,180.0L557.2,178.1L554.2,176.4L553.8,174.1L548.6,175.9L547.7,172.8L545.6,174.1L544.7,171.7L538.3,169.2L538.8,168.2L533.6,165.4L535.6,161.7L534.4,156.7L530.7,156.3L530.0,157.3L525.3,156.3L524.1,155.4L524.3,152.6L520.4,153.6L513.4,150.4L513.1,144.3L510.7,141.8L508.8,141.1L504.8,142.6L502.2,141.2L501.3,142.6L497.6,142.8L503.3,134.5L502.9,131.5L506.1,125.6L511.4,118.9L518.8,116.1L520.4,113.9L526.6,110.8L538.2,108.1L546.7,102.8L557.1,99.6Z",
+      "cx": 556.7,
+      "cy": 151.6
+    },
+    "hsinchu_county": {
+      "name": "新竹縣",
+      "d": "M497.6,142.8L501.3,142.6L502.2,141.2L504.8,142.6L508.8,141.1L510.7,141.8L513.1,144.3L513.4,150.4L520.4,153.6L524.3,152.6L524.1,155.4L525.3,156.3L530.0,157.3L530.7,156.3L534.4,156.7L535.6,161.7L533.6,165.4L538.8,168.2L538.3,169.2L544.7,171.7L545.6,174.1L547.7,172.8L548.6,175.9L553.8,174.1L554.2,176.4L557.2,178.1L557.0,180.0L566.0,184.5L567.3,186.4L565.4,192.1L567.3,194.7L565.6,200.2L566.5,201.1L569.6,199.8L574.1,204.2L574.3,206.4L577.3,207.3L577.0,212.4L578.3,215.1L579.9,215.7L578.4,218.9L579.4,222.3L584.6,226.2L588.0,225.0L590.0,229.4L586.2,233.4L587.7,239.7L585.3,241.3L583.8,244.3L581.5,244.4L581.1,247.1L578.1,249.9L575.5,250.4L569.3,260.4L566.6,262.5L556.9,263.4L557.5,257.2L556.6,255.3L553.6,253.7L551.5,249.6L548.0,247.1L549.1,245.2L544.2,243.9L537.3,246.1L533.2,245.2L532.1,243.9L530.3,245.1L527.4,244.3L522.0,247.5L519.4,246.4L516.2,247.1L515.1,241.3L517.6,239.9L518.1,236.9L514.2,233.1L515.9,231.7L518.6,225.4L516.6,219.9L514.2,217.9L512.2,219.4L510.0,216.6L507.0,215.3L506.1,213.3L502.4,212.5L502.9,209.7L500.0,210.1L495.7,205.5L495.5,203.3L493.2,202.9L495.0,200.1L494.5,196.4L490.9,198.3L489.8,196.8L487.6,197.4L486.6,196.4L489.0,188.7L490.6,189.1L493.6,186.0L494.1,184.0L496.2,184.4L497.8,183.2L497.5,181.2L499.1,180.3L503.6,182.6L505.0,185.9L507.7,184.7L504.6,174.0L500.7,170.5L490.9,167.6L486.3,163.3L486.3,161.0L488.8,158.0L493.2,148.2L496.5,142.8Z",
+      "cx": 536.1,
+      "cy": 203.9
+    },
+    "hsinchu_city": {
+      "name": "新竹市",
+      "d": "M486.3,163.3L490.9,167.6L500.7,170.5L504.6,174.0L507.7,184.7L505.0,185.9L503.6,182.6L499.1,180.3L497.5,181.2L497.8,183.2L496.2,184.4L494.1,184.0L493.6,186.0L490.6,189.1L489.0,188.7L486.6,196.4L482.4,194.5L480.2,189.8L477.0,191.9L474.3,191.1L478.9,185.1L477.4,183.0L477.3,178.5L479.7,171.6Z",
+      "cx": 489.4,
+      "cy": 179.0
+    },
+    "miaoli": {
+      "name": "苗栗縣",
+      "d": "M556.9,263.4L553.7,265.0L553.3,268.9L551.4,270.9L550.8,274.0L547.3,275.1L545.5,270.8L543.2,271.1L541.7,274.6L538.1,276.7L537.0,279.6L531.1,279.9L527.7,284.1L526.9,286.7L524.1,286.6L519.3,289.8L518.2,288.2L512.6,291.5L511.9,294.0L510.4,295.0L508.1,294.5L504.4,291.1L501.7,286.4L498.8,286.9L496.7,285.4L494.6,286.0L486.7,283.8L482.5,285.7L483.7,293.4L479.9,295.8L473.5,295.2L469.7,296.5L464.5,296.1L458.6,290.2L449.2,287.8L442.2,281.7L437.2,280.3L434.0,278.1L426.5,268.7L424.4,267.9L422.5,263.7L418.5,260.6L428.3,250.3L432.8,241.2L438.0,226.4L441.3,221.1L448.4,219.7L449.0,213.7L453.0,208.6L463.5,206.6L464.6,204.0L470.0,199.3L471.5,193.7L474.3,191.1L477.0,191.9L480.2,189.8L482.4,194.5L487.6,197.4L489.8,196.8L490.9,198.3L494.5,196.4L495.0,200.1L493.2,202.9L495.5,203.3L495.7,205.5L500.0,210.1L502.9,209.7L502.4,212.5L506.1,213.3L507.0,215.3L510.0,216.6L512.2,219.4L514.2,217.9L516.6,219.9L518.6,225.4L515.9,231.7L514.2,233.1L518.1,236.9L517.6,239.9L515.1,241.3L516.2,247.1L519.4,246.4L522.0,247.5L527.4,244.3L530.3,245.1L532.1,243.9L533.2,245.2L537.3,246.1L544.2,243.9L549.1,245.2L548.0,247.1L551.5,249.6L553.6,253.7L556.6,255.3L557.5,257.2Z",
+      "cx": 484.0,
+      "cy": 250.7
+    },
+    "taichung": {
+      "name": "台中市",
+      "d": "M418.5,260.6L422.5,263.7L424.4,267.9L426.5,268.7L434.0,278.1L437.2,280.3L442.2,281.7L449.2,287.8L458.6,290.2L464.5,296.1L469.7,296.5L473.5,295.2L479.9,295.8L483.7,293.4L482.5,285.7L486.7,283.8L494.6,286.0L496.7,285.4L498.8,286.9L501.7,286.4L504.4,291.1L508.1,294.5L510.4,295.0L511.9,294.0L512.6,291.5L518.2,288.2L519.3,289.8L524.1,286.6L526.9,286.7L527.7,284.1L531.1,279.9L537.0,279.6L538.1,276.7L541.7,274.6L543.2,271.1L545.5,270.8L547.3,275.1L550.8,274.0L551.4,270.9L553.3,268.9L553.7,265.0L556.9,263.4L566.6,262.5L569.3,260.4L571.5,262.2L571.5,270.6L573.8,272.6L577.5,271.9L579.6,272.8L581.4,277.7L583.1,278.0L585.0,276.0L595.3,274.2L598.4,278.5L596.2,279.9L594.9,282.5L594.8,288.5L592.3,291.8L588.3,291.8L587.7,294.8L583.0,298.7L584.0,304.5L580.0,305.2L577.0,307.1L576.9,309.3L574.9,311.9L572.1,310.1L565.4,309.0L564.1,310.5L561.3,310.4L558.1,306.7L556.3,306.9L553.5,312.1L552.1,312.8L548.2,310.5L545.7,312.3L543.3,312.0L540.0,314.6L536.9,311.4L535.5,313.8L532.7,314.3L530.0,318.3L523.5,318.0L521.4,319.3L518.9,323.1L512.0,328.1L510.9,326.8L504.9,327.1L498.9,336.2L495.3,337.2L489.7,334.6L483.2,339.5L477.9,337.3L477.1,341.7L475.1,344.0L474.0,343.3L474.9,341.1L473.0,337.2L469.7,337.1L469.0,335.4L467.0,335.4L465.2,337.2L463.5,342.5L463.6,348.0L458.8,349.6L454.0,359.2L450.9,362.7L445.6,365.2L442.5,362.7L437.0,363.6L431.0,361.5L426.0,357.6L423.6,358.7L420.0,355.8L419.0,352.5L419.4,348.6L417.3,345.0L416.7,340.6L403.0,337.9L399.3,335.0L397.4,331.9L397.8,329.6L394.0,320.6L389.2,318.2L389.8,316.2L385.4,314.6L394.5,295.7L398.3,290.7L401.5,292.5L403.0,290.3L405.1,281.2Z",
+      "cx": 477.5,
+      "cy": 308.6
+    },
+    "changhua": {
+      "name": "彰化縣",
+      "d": "M422.7,415.4L412.3,414.2L403.5,411.9L394.6,412.1L381.9,408.0L377.8,405.0L372.8,405.9L364.1,405.4L361.9,406.6L350.7,407.3L339.2,404.0L336.4,402.1L340.3,397.5L346.2,394.3L353.0,380.0L349.8,378.9L355.4,367.5L359.5,367.1L359.7,364.3L364.4,355.4L369.8,352.6L370.2,351.0L365.8,351.1L365.7,346.8L369.9,344.6L376.3,344.9L378.5,336.2L374.4,336.2L373.2,340.4L369.3,339.7L371.5,335.1L379.1,327.3L383.5,327.3L389.2,318.2L394.0,320.6L397.8,329.6L397.4,331.9L399.3,335.0L403.0,337.9L416.7,340.6L417.3,345.0L419.4,348.6L419.0,352.5L420.0,355.8L423.6,358.7L426.0,357.6L431.0,361.5L429.7,363.5L423.1,362.7L422.0,366.3L424.7,368.3L424.1,373.5L421.6,376.1L419.9,376.2L421.8,379.6L420.3,381.5L422.0,382.7L420.9,387.7L421.5,388.8L418.3,396.6L419.7,398.3L418.0,402.2L419.7,402.5L421.8,406.3L425.2,409.2L430.1,407.4L431.0,410.7L428.3,413.6Z",
+      "cx": 388.8,
+      "cy": 374.7
+    },
+    "nantou": {
+      "name": "南投縣",
+      "d": "M574.9,311.9L576.4,317.3L571.1,318.5L566.9,322.3L562.7,322.9L563.1,327.6L561.6,332.8L564.7,333.5L569.2,337.3L571.8,337.8L569.8,342.3L570.7,344.8L565.5,350.3L564.7,349.7L562.0,352.1L562.5,355.5L557.2,366.2L558.0,370.7L560.0,370.7L560.9,372.9L559.6,379.5L560.5,386.2L557.2,387.9L558.8,392.4L558.1,394.9L555.5,396.1L554.6,399.8L552.5,402.6L551.5,409.3L549.9,410.2L550.1,415.6L545.0,418.7L545.4,421.0L550.2,425.2L552.9,433.6L552.5,438.9L551.0,441.2L551.7,444.6L546.9,459.2L545.4,460.4L542.7,459.3L539.6,461.7L539.4,463.3L533.9,462.5L533.5,465.5L535.4,466.6L534.7,469.0L532.3,470.1L533.4,472.3L532.5,476.6L530.0,479.4L526.7,478.1L521.7,477.9L520.6,479.6L515.5,478.7L514.1,483.2L512.0,484.5L512.2,485.9L509.1,489.1L513.4,492.0L511.8,494.7L503.9,498.3L502.9,495.8L504.1,494.5L502.3,491.9L494.3,490.4L489.2,490.8L482.8,488.8L476.2,488.8L474.7,490.7L471.0,489.3L465.8,489.8L463.2,487.0L461.7,478.0L459.2,474.5L462.8,462.6L460.3,459.2L458.1,460.2L452.4,458.8L447.5,456.0L442.3,456.9L442.2,455.0L439.6,452.3L438.7,454.3L436.7,455.4L433.7,454.6L432.0,456.9L427.2,457.0L425.1,455.6L425.4,452.4L423.7,452.1L421.3,454.8L420.2,451.1L424.3,439.7L422.4,433.2L422.7,428.4L426.0,427.4L426.0,422.6L422.7,415.4L428.3,413.6L431.0,410.7L430.1,407.4L425.2,409.2L421.8,406.3L419.7,402.5L418.0,402.2L419.7,398.3L418.3,396.6L421.5,388.8L420.9,387.7L422.0,382.7L420.3,381.5L421.8,379.6L419.9,376.2L421.6,376.1L424.1,373.5L424.7,368.3L422.0,366.3L423.1,362.7L429.7,363.5L431.0,361.5L437.0,363.6L442.5,362.7L445.6,365.2L450.9,362.7L454.0,359.2L458.8,349.6L463.6,348.0L463.5,342.5L465.2,337.2L467.0,335.4L469.0,335.4L469.7,337.1L473.0,337.2L474.9,341.1L474.0,343.3L475.1,344.0L477.1,341.7L477.9,337.3L483.2,339.5L489.7,334.6L495.3,337.2L498.9,336.2L504.9,327.1L510.9,326.8L512.0,328.1L518.9,323.1L521.4,319.3L523.5,318.0L530.0,318.3L532.7,314.3L535.5,313.8L536.9,311.4L540.0,314.6L543.3,312.0L545.7,312.3L548.2,310.5L552.1,312.8L553.5,312.1L556.3,306.9L558.1,306.7L561.3,310.4L564.1,310.5L565.4,309.0L572.1,310.1Z",
+      "cx": 496.8,
+      "cy": 402.0
+    },
+    "yunlin": {
+      "name": "雲林縣",
+      "d": "M312.4,475.9L311.5,475.9L311.3,472.5L313.5,472.8ZM305.0,478.0L303.6,475.7L305.2,473.1L306.7,474.5ZM296.8,485.5L294.0,488.3L290.3,487.9L288.8,489.9L289.2,492.4L284.8,492.4L283.2,491.1L287.4,486.8L301.4,477.3L303.5,478.3L304.1,480.5L301.7,480.2ZM442.3,456.9L441.0,458.5L442.7,460.1L442.6,464.8L439.6,466.7L437.7,465.3L434.3,465.0L430.4,466.3L429.2,464.5L424.9,465.9L423.5,464.3L424.5,461.0L419.4,461.6L418.0,463.1L408.9,463.3L404.5,461.1L400.2,460.7L396.1,456.8L393.0,451.0L389.2,452.2L380.2,452.2L377.0,455.0L371.1,453.0L367.6,454.4L366.2,457.0L363.3,457.6L361.2,460.8L356.2,461.3L355.9,464.5L350.3,466.0L351.2,467.8L347.5,467.9L346.9,470.9L343.7,472.9L342.9,475.6L340.8,474.9L339.4,472.2L336.3,473.2L337.4,479.2L336.2,480.9L332.2,482.0L326.3,480.0L323.0,480.6L315.5,478.1L316.4,475.5L314.1,471.3L314.2,454.4L315.4,447.1L322.6,435.3L320.6,433.9L323.1,421.9L320.6,421.9L319.8,419.1L320.9,418.7L323.3,412.4L322.1,410.8L330.0,406.7L332.2,403.7L331.2,402.5L333.2,401.1L339.2,404.0L350.7,407.3L361.9,406.6L364.1,405.4L372.8,405.9L377.8,405.0L381.9,408.0L394.6,412.1L403.5,411.9L412.3,414.2L422.7,415.4L426.0,422.6L426.0,427.4L422.7,428.4L422.4,433.2L424.3,439.7L420.2,451.1L421.3,454.8L423.7,452.1L425.4,452.4L425.1,455.6L427.2,457.0L432.0,456.9L433.7,454.6L436.7,455.4L438.7,454.3L439.6,452.3L442.2,455.0Z",
+      "cx": 367.5,
+      "cy": 438.4
+    },
+    "chiayi_county": {
+      "name": "嘉義縣",
+      "d": "M425.5,548.1L420.1,547.0L416.0,548.6L413.3,547.1L409.2,550.4L406.4,549.0L404.1,549.8L401.2,547.4L397.9,546.6L396.4,544.6L399.2,540.8L397.0,536.5L397.0,533.2L397.9,532.1L397.1,527.5L400.9,523.7L399.6,521.7L394.0,520.1L393.0,518.2L394.8,517.2L393.3,514.0L391.0,513.9L388.8,511.5L392.1,509.5L390.1,507.7L387.8,509.6L386.5,507.1L378.9,503.5L377.2,505.1L372.3,503.5L366.5,505.8L359.6,506.4L356.2,510.0L351.3,510.1L351.3,512.5L347.4,512.5L345.8,514.5L345.9,518.4L343.7,518.9L341.5,517.9L341.8,520.7L339.4,523.0L335.4,523.9L331.7,531.2L328.1,532.2L324.7,530.0L323.0,532.4L320.9,529.2L316.1,526.9L316.0,525.7L309.5,520.8L310.5,517.4L314.0,512.8L315.1,513.1L315.8,510.3L318.1,510.7L319.3,508.3L318.5,505.2L317.3,505.7L316.0,503.1L316.6,500.5L315.6,497.8L317.4,495.4L315.2,492.6L315.1,490.1L317.6,486.8L317.5,485.1L310.9,485.7L309.7,484.1L309.6,479.5L311.5,478.3L314.7,478.9L315.5,478.1L323.0,480.6L326.3,480.0L332.2,482.0L336.2,480.9L337.4,479.2L336.3,473.2L339.4,472.2L340.8,474.9L342.9,475.6L343.7,472.9L346.9,470.9L347.5,467.9L351.2,467.8L350.3,466.0L355.9,464.5L356.2,461.3L361.2,460.8L363.3,457.6L366.2,457.0L367.6,454.4L371.1,453.0L377.0,455.0L380.2,452.2L389.2,452.2L393.0,451.0L396.1,456.8L400.2,460.7L404.5,461.1L408.9,463.3L418.0,463.1L419.4,461.6L424.5,461.0L423.5,464.3L424.9,465.9L429.2,464.5L430.4,466.3L434.3,465.0L437.7,465.3L439.6,466.7L442.6,464.8L442.7,460.1L441.0,458.5L442.3,456.9L447.5,456.0L452.4,458.8L458.1,460.2L460.3,459.2L462.8,462.6L459.2,474.5L461.7,478.0L463.2,487.0L465.8,489.8L471.0,489.3L474.7,490.7L476.2,488.8L482.8,488.8L489.2,490.8L491.4,490.3L486.9,491.6L484.8,493.5L481.8,492.8L479.0,493.9L475.9,498.4L468.0,501.9L468.0,503.8L463.9,509.9L463.5,512.5L458.3,514.4L453.6,520.3L448.5,519.8L446.0,525.1L444.4,525.5L442.2,527.7L442.2,529.0L438.2,528.3L436.4,530.2L436.4,532.9L434.2,534.0L426.5,531.3L423.1,531.9L423.1,540.5L424.4,542.4ZM376.8,480.9L373.2,483.3L371.4,482.1L369.2,487.2L370.4,489.9L373.8,492.4L376.9,492.2L379.2,497.3L382.0,496.1L385.5,492.1L391.2,494.2L394.3,489.0L392.5,485.4L389.6,484.9L388.6,481.8L386.5,481.4L384.5,483.2L381.0,478.7L378.2,479.0Z",
+      "cx": 396.4,
+      "cy": 494.9
+    },
+    "chiayi_city": {
+      "name": "嘉義市",
+      "d": "M376.8,480.9L378.2,479.0L381.0,478.7L384.5,483.2L386.5,481.4L388.6,481.8L389.6,484.9L392.5,485.4L394.3,489.0L391.2,494.2L385.5,492.1L382.0,496.1L379.2,497.3L376.9,492.2L373.8,492.4L370.4,489.9L369.2,487.2L371.4,482.1L373.2,483.3Z",
+      "cx": 381.5,
+      "cy": 487.6
+    },
+    "tainan": {
+      "name": "台南市",
+      "d": "M425.5,548.1L426.1,549.7L421.8,556.2L422.6,558.0L414.2,567.1L408.5,579.6L403.8,585.2L388.5,597.5L387.6,600.4L383.7,600.4L382.1,606.3L380.3,606.0L374.1,621.0L372.5,621.9L370.3,619.6L366.4,620.1L360.0,627.4L355.9,627.4L354.1,624.8L344.1,623.8L343.3,626.0L340.2,624.4L338.9,626.2L334.4,623.6L334.1,621.2L331.6,622.6L325.5,619.9L321.8,622.1L321.2,613.6L317.8,606.3L307.9,596.9L295.5,589.8L294.6,587.5L290.7,583.9L291.5,577.3L297.2,567.3L298.9,557.6L301.7,551.6L301.6,545.7L302.8,544.9L305.1,531.5L306.2,531.2L309.0,524.9L309.5,520.8L316.0,525.7L316.1,526.9L320.9,529.2L323.0,532.4L324.7,530.0L328.1,532.2L331.7,531.2L335.4,523.9L339.4,523.0L341.8,520.7L341.5,517.9L343.7,518.9L345.9,518.4L345.8,514.5L347.4,512.5L351.3,512.5L351.3,510.1L356.2,510.0L359.6,506.4L366.5,505.8L372.3,503.5L377.2,505.1L378.9,503.5L386.5,507.1L387.8,509.6L390.1,507.7L392.1,509.5L388.8,511.5L391.0,513.9L393.3,514.0L394.8,517.2L393.0,518.2L394.0,520.1L399.6,521.7L400.9,523.7L397.1,527.5L397.9,532.1L397.0,533.2L397.0,536.5L399.2,540.8L396.4,544.6L397.9,546.6L401.2,547.4L404.1,549.8L406.4,549.0L409.2,550.4L413.3,547.1L416.0,548.6L420.1,547.0Z",
+      "cx": 354.4,
+      "cy": 565.6
+    },
+    "kaohsiung": {
+      "name": "高雄市",
+      "d": "M375.8,724.8L373.4,725.2L370.5,724.0L357.1,713.4L352.1,708.2L352.5,707.3L340.7,692.5L340.9,690.1L338.4,685.1L338.8,680.3L343.4,676.0L342.1,670.0L340.6,672.1L329.9,646.7L321.8,622.1L325.5,619.9L331.6,622.6L334.1,621.2L334.4,623.6L338.9,626.2L340.2,624.4L343.3,626.0L344.1,623.8L354.1,624.8L355.9,627.4L360.0,627.4L366.4,620.1L370.3,619.6L372.5,621.9L374.1,621.0L380.3,606.0L382.1,606.3L383.7,600.4L387.6,600.4L388.5,597.5L403.8,585.2L408.5,579.6L414.2,567.1L422.6,558.0L421.8,556.2L426.1,549.7L424.4,542.4L423.1,540.5L423.1,531.9L426.5,531.3L434.2,534.0L436.4,532.9L436.4,530.2L438.2,528.3L442.2,529.0L442.2,527.7L444.4,525.5L446.0,525.1L448.5,519.8L453.6,520.3L458.3,514.4L463.5,512.5L463.9,509.9L468.0,503.8L468.0,501.9L475.9,498.4L479.0,493.9L481.8,492.8L484.8,493.5L486.9,491.6L491.4,490.3L502.3,491.9L504.1,494.5L502.9,495.8L503.9,498.3L506.9,501.3L506.4,505.3L500.9,508.6L502.3,509.8L498.1,513.6L497.8,516.4L500.8,517.0L502.8,519.4L505.0,518.4L506.0,520.9L511.2,524.3L510.7,528.2L507.7,529.4L506.8,531.0L497.6,535.0L494.3,534.7L487.2,543.3L484.6,543.4L482.4,544.9L480.4,554.8L481.7,557.1L481.0,558.7L478.6,559.6L477.9,563.2L473.9,565.5L475.8,567.1L475.7,572.9L476.6,575.2L475.8,580.2L472.3,587.1L474.9,590.8L474.5,593.0L470.5,594.2L470.4,599.3L468.3,600.0L468.5,601.4L466.4,603.3L466.3,604.8L464.3,605.9L463.8,608.3L461.8,610.5L462.6,612.6L462.0,616.5L464.5,621.9L463.5,623.9L466.4,629.3L470.2,630.0L471.4,631.4L470.1,633.6L472.2,634.7L471.3,638.3L468.8,634.9L467.6,636.2L465.3,633.3L462.2,633.0L457.5,636.4L455.9,636.2L455.7,638.8L452.6,640.1L447.6,633.2L441.0,629.4L436.8,629.3L433.5,633.2L431.1,633.6L429.7,635.2L427.2,634.4L426.5,629.6L424.4,630.3L423.7,628.4L415.1,631.2L403.8,641.8L397.3,640.7L394.4,641.7L387.1,639.5L385.5,641.3L382.2,655.7L382.6,667.7L381.6,672.6L378.5,680.4L377.8,690.3L380.8,699.1L379.8,704.7L377.2,709.0L375.5,715.0Z",
+      "cx": 418.3,
+      "cy": 601.4
+    },
+    "pingtung": {
+      "name": "屏東縣",
+      "d": "M361.6,761.6L360.4,760.8L363.4,754.4L366.5,753.6L368.1,754.8L367.9,756.6ZM375.8,724.8L375.5,715.0L377.2,709.0L379.8,704.7L380.8,699.1L377.8,690.3L378.5,680.4L381.6,672.6L382.6,667.7L382.2,655.7L385.5,641.3L387.1,639.5L394.4,641.7L397.3,640.7L403.8,641.8L415.1,631.2L423.7,628.4L424.4,630.3L426.5,629.6L427.2,634.4L429.7,635.2L431.1,633.6L433.5,633.2L436.8,629.3L441.0,629.4L447.6,633.2L452.6,640.1L455.7,638.8L455.9,636.2L457.5,636.4L462.2,633.0L465.3,633.3L467.6,636.2L468.8,634.9L471.3,638.3L470.6,642.2L472.1,644.5L477.1,645.7L479.6,648.5L479.8,654.3L477.5,656.4L477.8,663.2L475.4,668.0L467.8,668.1L464.9,672.9L461.7,673.1L459.0,674.7L454.4,673.8L455.4,677.1L454.3,680.9L447.1,693.0L447.5,695.3L445.5,698.2L446.2,702.4L444.6,703.2L444.2,707.2L446.4,711.4L447.2,716.8L449.2,719.2L449.4,721.5L446.6,724.3L447.4,725.9L446.8,729.2L452.2,731.4L451.9,732.8L455.0,738.9L452.9,740.9L448.1,741.9L446.9,744.8L447.8,745.7L445.0,750.8L449.2,752.7L450.2,755.4L454.0,755.9L455.7,758.5L456.5,762.0L455.8,763.7L452.5,764.6L452.4,767.2L455.1,768.3L455.8,770.0L458.5,770.4L458.7,772.1L456.8,772.2L457.2,776.8L460.6,775.4L465.8,780.0L470.0,780.7L471.6,783.3L478.1,779.3L478.8,782.3L477.7,786.0L478.2,789.5L477.0,791.3L477.1,802.6L478.3,803.7L475.9,806.2L477.5,812.0L479.0,812.6L478.7,815.3L477.1,817.2L477.6,826.3L479.1,829.5L476.4,831.4L476.2,833.5L473.9,834.9L473.5,837.7L467.2,840.4L466.2,849.5L470.6,857.2L471.7,861.0L470.5,862.0L467.7,861.0L467.5,858.2L464.7,856.8L462.1,853.0L460.0,853.3L453.5,850.7L450.0,847.3L447.3,847.9L445.1,850.7L445.8,853.1L444.2,856.5L441.5,856.8L438.1,853.1L439.1,844.1L437.0,838.6L435.4,838.0L432.8,832.7L432.8,829.8L434.6,827.7L435.1,824.6L437.1,822.9L435.9,817.2L439.3,815.5L437.8,808.3L435.2,803.5L435.7,802.4L434.1,795.5L432.1,790.7L432.7,788.8L429.2,781.8L424.9,777.8L425.3,774.3L423.2,766.1L409.1,748.4L381.8,731.7L379.0,728.0L380.0,727.1Z",
+      "cx": 430.8,
+      "cy": 723.2
+    },
+    "yilan": {
+      "name": "宜蘭縣",
+      "d": "M709.6,167.0L704.7,166.7L706.2,163.8L708.0,164.1ZM668.3,290.5L665.2,290.6L662.0,288.5L649.9,286.0L649.4,284.4L647.2,285.1L644.6,282.3L641.2,282.2L637.4,277.3L635.4,278.2L635.1,283.2L631.6,287.1L631.0,290.5L622.0,288.5L621.3,286.7L618.6,285.0L614.5,283.9L608.6,284.7L598.4,278.5L595.3,274.2L585.0,276.0L583.1,278.0L581.4,277.7L579.6,272.8L577.5,271.9L573.8,272.6L571.5,270.6L571.5,262.2L569.3,260.4L575.5,250.4L578.1,249.9L581.1,247.1L581.5,244.4L583.8,244.3L585.3,241.3L587.7,239.7L586.2,233.4L590.0,229.4L588.0,225.0L590.1,222.2L593.4,221.6L598.5,211.0L597.7,209.5L600.3,205.7L607.4,205.7L611.6,203.1L614.2,203.3L616.9,202.2L618.4,198.1L624.3,196.1L626.2,194.1L627.9,194.6L629.4,192.5L629.8,188.0L628.3,186.4L630.1,182.2L629.3,178.7L636.3,176.8L636.3,173.7L640.6,173.5L640.9,172.4L643.9,173.2L645.7,171.5L647.3,172.4L649.8,171.9L649.7,169.9L659.0,162.7L661.5,163.4L668.7,160.3L670.4,158.2L670.1,154.6L676.6,150.6L678.0,151.4L680.9,151.0L685.7,146.2L682.7,142.1L684.3,137.9L693.2,137.2L696.3,134.5L705.3,131.3L709.4,131.4L710.0,132.5L701.4,135.7L700.0,139.0L692.6,144.7L692.5,147.9L681.8,159.3L679.3,168.9L678.2,185.7L681.9,196.1L683.4,211.2L688.6,221.8L686.9,222.1L688.3,226.9L689.6,226.7L690.0,238.4L689.2,239.9L683.1,241.8L682.7,247.1L684.2,247.4L685.2,250.4L678.4,255.8L678.7,256.9L674.2,262.2L671.7,270.4L671.3,276.6L667.7,285.9Z",
+      "cx": 639.3,
+      "cy": 230.1
+    },
+    "hualien": {
+      "name": "花蓮縣",
+      "d": "M506.8,531.0L507.7,529.4L510.7,528.2L511.2,524.3L506.0,520.9L505.0,518.4L502.8,519.4L500.8,517.0L497.8,516.4L498.1,513.6L502.3,509.8L500.9,508.6L506.4,505.3L506.9,501.3L503.9,498.3L511.8,494.7L513.4,492.0L509.1,489.1L512.2,485.9L512.0,484.5L514.1,483.2L515.5,478.7L520.6,479.6L521.7,477.9L526.7,478.1L530.0,479.4L532.5,476.6L533.4,472.3L532.3,470.1L534.7,469.0L535.4,466.6L533.5,465.5L533.9,462.5L539.4,463.3L539.6,461.7L542.7,459.3L545.4,460.4L546.9,459.2L551.7,444.6L551.0,441.2L552.5,438.9L552.9,433.6L550.2,425.2L545.4,421.0L545.0,418.7L550.1,415.6L549.9,410.2L551.5,409.3L552.5,402.6L554.6,399.8L555.5,396.1L558.1,394.9L558.8,392.4L557.2,387.9L560.5,386.2L559.6,379.5L560.9,372.9L560.0,370.7L558.0,370.7L557.2,366.2L562.5,355.5L562.0,352.1L564.7,349.7L565.5,350.3L570.7,344.8L569.8,342.3L571.8,337.8L569.2,337.3L564.7,333.5L561.6,332.8L563.1,327.6L562.7,322.9L566.9,322.3L571.1,318.5L576.4,317.3L574.9,311.9L576.9,309.3L577.0,307.1L580.0,305.2L584.0,304.5L583.0,298.7L587.7,294.8L588.3,291.8L592.3,291.8L594.8,288.5L594.9,282.5L596.2,279.9L598.4,278.5L608.6,284.7L614.5,283.9L618.6,285.0L621.3,286.7L622.0,288.5L631.0,290.5L631.6,287.1L635.1,283.2L635.4,278.2L637.4,277.3L641.2,282.2L644.6,282.3L647.2,285.1L649.4,284.4L649.9,286.0L662.0,288.5L665.2,290.6L668.3,290.5L667.4,293.2L662.6,299.4L662.0,302.8L658.5,306.7L656.2,307.4L653.6,311.5L646.9,315.6L644.5,318.7L643.4,322.5L645.1,329.7L644.4,333.1L642.2,336.4L637.9,339.5L634.5,344.9L634.1,348.1L635.2,353.6L640.9,362.8L639.9,365.0L638.4,364.4L638.2,367.5L635.0,369.9L632.0,375.4L633.1,380.5L630.2,397.8L624.9,411.4L624.8,421.5L619.6,432.8L620.5,436.1L618.1,446.9L617.0,447.4L615.6,452.9L614.7,464.6L611.5,470.4L609.6,479.0L610.4,485.0L611.9,487.0L609.6,491.0L608.1,498.5L604.8,499.4L603.2,497.1L597.6,496.3L596.2,498.7L594.5,498.9L591.6,502.1L587.3,510.1L589.0,515.0L592.3,516.1L592.2,517.2L589.5,519.4L587.3,524.8L585.2,525.4L582.2,531.3L582.6,537.5L578.5,541.5L579.0,542.9L577.1,546.5L577.9,548.4L575.7,549.9L573.2,559.2L570.8,559.1L569.4,562.4L571.6,565.2L570.1,568.7L570.6,572.8L569.1,575.1L562.3,576.0L559.7,578.1L557.9,576.7L558.5,574.2L554.6,570.1L552.3,570.8L550.7,568.3L546.6,567.1L546.7,564.6L543.8,559.8L542.0,553.4L538.8,551.6L534.5,553.9L530.9,553.6L528.7,548.4L524.2,548.4L520.6,545.9L517.9,546.2L514.2,538.4L512.8,532.6L509.1,530.2Z",
+      "cx": 582.8,
+      "cy": 423.0
+    },
+    "taitung": {
+      "name": "台東縣",
+      "d": "M609.1,684.7L610.3,687.9L607.9,687.9L607.3,686.4L603.0,684.6L603.5,681.7L601.3,679.2L601.2,677.2L611.0,677.1L611.2,680.5ZM608.1,498.5L604.3,507.6L600.9,526.9L597.8,527.7L595.6,530.6L590.4,546.4L591.7,547.7L589.5,550.8L586.8,552.1L586.9,557.2L588.9,562.0L587.2,566.4L587.6,570.4L589.7,572.3L587.5,574.3L586.5,573.5L582.0,578.4L580.0,578.5L576.1,585.1L573.6,596.5L571.7,597.7L569.3,605.4L565.6,610.7L562.9,612.4L558.7,622.3L554.2,629.2L552.7,629.6L551.3,633.1L549.8,632.4L545.5,633.3L541.8,636.9L541.3,641.6L544.2,649.5L540.3,651.5L538.1,659.0L534.6,660.9L528.4,667.4L517.4,673.2L512.8,677.5L508.2,679.9L505.5,684.1L503.3,691.1L502.6,698.4L497.4,703.1L495.2,708.0L489.0,729.6L477.9,758.5L477.2,772.1L478.1,779.3L471.6,783.3L470.0,780.7L465.8,780.0L460.6,775.4L457.2,776.8L456.8,772.2L458.7,772.1L458.5,770.4L455.8,770.0L455.1,768.3L452.4,767.2L452.5,764.6L455.8,763.7L456.5,762.0L455.7,758.5L454.0,755.9L450.2,755.4L449.2,752.7L445.0,750.8L447.8,745.7L446.9,744.8L448.1,741.9L452.9,740.9L455.0,738.9L451.9,732.8L452.2,731.4L446.8,729.2L447.4,725.9L446.6,724.3L449.4,721.5L449.2,719.2L447.2,716.8L446.4,711.4L444.2,707.2L444.6,703.2L446.2,702.4L445.5,698.2L447.5,695.3L447.1,693.0L454.3,680.9L455.4,677.1L454.4,673.8L459.0,674.7L461.7,673.1L464.9,672.9L467.8,668.1L475.4,668.0L477.8,663.2L477.5,656.4L479.8,654.3L479.6,648.5L477.1,645.7L472.1,644.5L470.6,642.2L472.2,634.7L470.1,633.6L471.4,631.4L470.2,630.0L466.4,629.3L463.5,623.9L464.5,621.9L462.0,616.5L462.6,612.6L461.8,610.5L463.8,608.3L464.3,605.9L466.3,604.8L466.4,603.3L468.5,601.4L468.3,600.0L470.4,599.3L470.5,594.2L474.5,593.0L474.9,590.8L472.3,587.1L475.8,580.2L476.6,575.2L475.7,572.9L475.8,567.1L473.9,565.5L477.9,563.2L478.6,559.6L481.0,558.7L481.7,557.1L480.4,554.8L482.4,544.9L484.6,543.4L487.2,543.3L494.3,534.7L497.6,535.0L509.1,530.2L512.8,532.6L514.2,538.4L517.9,546.2L520.6,545.9L524.2,548.4L528.7,548.4L530.9,553.6L534.5,553.9L538.8,551.6L542.0,553.4L543.8,559.8L546.7,564.6L546.6,567.1L550.7,568.3L552.3,570.8L554.6,570.1L558.5,574.2L557.9,576.7L559.7,578.1L562.3,576.0L569.1,575.1L570.6,572.8L570.1,568.7L571.6,565.2L569.4,562.4L570.8,559.1L573.2,559.2L575.7,549.9L577.9,548.4L577.1,546.5L579.0,542.9L578.5,541.5L582.6,537.5L582.2,531.3L585.2,525.4L587.3,524.8L589.5,519.4L592.2,517.2L592.3,516.1L589.0,515.0L587.3,510.1L591.6,502.1L594.5,498.9L596.2,498.7L597.6,496.3L603.2,497.1L604.8,499.4ZM611.1,821.2L608.9,818.7L610.2,817.3L611.8,818.4L623.8,817.4L623.9,821.6L625.1,823.2L622.9,825.4L624.2,828.1L630.8,832.7L629.2,837.0L624.2,836.9L620.5,831.7L616.3,831.3L610.6,824.0Z",
+      "cx": 507.7,
+      "cy": 630.9
+    },
+    "penghu": {
+      "name": "澎湖縣",
+      "d": "M78.4,575.4L76.3,573.2L82.5,571.4L83.4,573.0L83.1,576.2L81.6,575.9L78.8,578.0ZM117.3,450.6L118.4,450.0L121.0,452.3L118.5,452.7L116.7,455.0L115.1,453.7ZM129.7,563.0L132.6,561.9L131.1,566.2L129.6,564.7ZM93.5,534.9L94.7,532.5L96.8,532.8L96.1,540.9L92.2,540.7L94.0,538.6ZM56.4,530.6L57.3,528.0L59.3,529.1L59.1,530.5ZM100.0,538.5L102.9,536.6L103.5,538.4ZM112.0,471.0L110.0,470.9L108.5,473.1L106.4,472.1L103.6,475.9L103.5,477.3L98.7,479.0L99.9,484.7L97.7,486.8L98.3,493.3L94.7,492.3L93.0,493.6L88.4,493.4L91.6,490.7L93.4,492.0L95.8,489.9L95.8,487.6L93.3,485.5L95.6,484.3L96.9,482.1L95.1,480.9L95.6,478.0L97.5,474.2L101.6,476.2L103.5,475.9L106.4,472.0L106.7,469.5L109.7,468.9L112.3,467.4L114.4,468.8L115.6,468.1L117.8,470.8L118.5,473.7L116.2,474.2L116.5,478.6L118.7,480.5L118.6,484.5L122.9,486.2L125.8,484.8L127.4,485.2L128.8,487.3L132.9,488.5L133.4,492.9L135.3,493.9L135.6,495.3L132.3,496.2L131.6,494.0L125.7,494.1L117.3,501.2L117.3,506.1L115.4,505.0L110.1,505.9L110.6,503.4L116.7,498.7L115.9,496.5L114.3,495.8L110.4,497.3L111.8,493.5L109.2,490.8L108.1,488.4L110.7,488.5L113.0,491.1L115.4,492.2L115.7,489.0L117.4,488.5L116.6,484.9L117.1,483.0L115.4,481.5L115.9,480.0L113.7,479.3L115.1,477.2L114.7,475.6L112.3,473.1Z",
+      "cx": 96.0,
+      "cy": 514.0
+    },
+    "kinmen": {
+      "name": "金門縣",
+      "d": "M104.4,347.3L98.4,350.6L94.0,356.3L90.0,365.7L85.5,366.9L76.4,362.0L67.8,354.1L76.8,352.8L77.5,349.1L81.6,347.1L78.3,331.8L71.9,328.3L73.6,324.1L79.2,319.7L83.1,318.9L96.1,329.4L106.1,332.1L112.7,329.1L113.3,321.8L117.2,318.2L116.0,309.8L124.4,304.9L127.2,301.1L130.0,302.2L132.6,309.3L139.7,310.1L145.5,325.3L145.8,331.7L149.7,336.4L150.0,341.2L145.1,343.7L147.0,347.0L142.9,348.7L142.2,352.0L137.6,355.3L133.7,353.5L130.9,348.7L125.0,347.7L117.3,343.6ZM61.6,348.7L56.8,349.0L55.0,352.9L49.5,354.0L45.8,358.2L42.0,348.7L46.3,346.3L47.1,338.9L56.5,335.9L63.2,340.3Z",
+      "cx": 96.0,
+      "cy": 334.0
+    },
+    "lienchiang": {
+      "name": "連江縣",
+      "d": "M98.4,163.9L97.1,166.4L92.2,170.5L90.7,170.0L88.3,171.8L84.1,169.9L87.7,165.4L91.0,167.3L93.9,163.9ZM101.8,134.0L104.4,134.9L102.9,137.1L101.2,136.4ZM99.5,155.1L97.9,154.4L99.3,149.5L102.2,148.3L105.2,144.8L107.8,145.9L107.9,149.1L103.1,150.1L99.6,152.2ZM89.1,217.2L88.3,214.3L92.8,214.1L93.8,215.0L90.5,218.0Z",
+      "cx": 96.0,
+      "cy": 176.0
+    }
+  },
+  "insets": [
+    {
+      "id": "lienchiang",
+      "label": "連江縣",
+      "x": 28,
+      "y": 108,
+      "w": 136,
+      "h": 124
+    },
+    {
+      "id": "kinmen",
+      "label": "金門縣",
+      "x": 28,
+      "y": 266,
+      "w": 136,
+      "h": 124
+    },
+    {
+      "id": "penghu",
+      "label": "澎湖縣",
+      "x": 28,
+      "y": 424,
+      "w": 136,
+      "h": 168
+    }
+  ],
+  "nodeCoords": {
+    "keelung": {
+      "x": 674.2,
+      "y": 92.9
+    },
+    "yilan": {
+      "x": 663.3,
+      "y": 234.1
+    },
+    "hualien": {
+      "x": 608.8,
+      "y": 423.0
+    },
+    "taitung": {
+      "x": 525.7,
+      "y": 636.9
+    },
+    "pingtung": {
+      "x": 438.8,
+      "y": 737.2
+    },
+    "kaohsiung": {
+      "x": 400.3,
+      "y": 621.4
+    },
+    "tainan": {
+      "x": 330.4,
+      "y": 571.6
+    },
+    "chiayi_county": {
+      "x": 344.4,
+      "y": 498.9
+    },
+    "chiayi_city": {
+      "x": 387.5,
+      "y": 481.6
+    },
+    "yunlin": {
+      "x": 337.5,
+      "y": 436.4
+    },
+    "changhua": {
+      "x": 364.8,
+      "y": 372.7
+    },
+    "taichung": {
+      "x": 445.5,
+      "y": 308.6
+    },
+    "miaoli": {
+      "x": 456.0,
+      "y": 250.7
+    },
+    "hsinchu_city": {
+      "x": 463.4,
+      "y": 181.0
+    },
+    "hsinchu_county": {
+      "x": 550.1,
+      "y": 213.9
+    },
+    "taoyuan": {
+      "x": 530.7,
+      "y": 143.6
+    },
+    "new_taipei": {
+      "x": 590.6,
+      "y": 135.1
+    },
+    "taipei": {
+      "x": 620.5,
+      "y": 108.8
+    },
+    "nantou": {
+      "x": 496.8,
+      "y": 402.0
+    },
+    "penghu": {
+      "x": 96.0,
+      "y": 514.0
+    },
+    "kinmen": {
+      "x": 96.0,
+      "y": 334.0
+    },
+    "lienchiang": {
+      "x": 96.0,
+      "y": 176.0
+    },
+    "start": {
+      "x": 639.4,
+      "y": 58.8
+    },
+    "chance_1": {
+      "x": 712.5,
+      "y": 162.3
+    },
+    "fate_1": {
+      "x": 593.2,
+      "y": 530.0
+    },
+    "chance_2": {
+      "x": 508.2,
+      "y": 699.0
+    },
+    "rest": {
+      "x": 422.8,
+      "y": 801.2
+    },
+    "fate_2": {
+      "x": 315.7,
+      "y": 535.8
+    },
+    "tax_1": {
+      "x": 323.1,
+      "y": 404.5
+    },
+    "chance_3": {
+      "x": 422.8,
+      "y": 277.6
+    },
+    "fate_3": {
+      "x": 507.4,
+      "y": 163.2
+    },
+    "jail": {
+      "x": 542.7,
+      "y": 113.3
+    }
+  }
+};
+
+  if (typeof window !== "undefined") {
+    window.TaiwanMonopoly = window.TaiwanMonopoly || {};
+    window.TaiwanMonopoly.TAIWAN_PATHS = TAIWAN_PATHS;
+  }
+  if (typeof module !== "undefined" && module.exports) {
+    module.exports = TAIWAN_PATHS;
+  }
+})(typeof window !== "undefined" ? window : globalThis);
+
+</script>
+  <script>
+/* === data/board.js === */
+(function (global) {
+  'use strict';
+
+  const LEVEL_LABELS = ['空地', '旅舍', '民宿', '飯店', '地標'];
+
+  const REGIONS = {
+    north: {
+      id: 'north',
+      name: '北北基',
+      color: '#e05a47',
+      counties: ['taipei', 'new_taipei', 'keelung'],
+    },
+    taozhumiao: {
+      id: 'taozhumiao',
+      name: '桃竹苗',
+      color: '#e59a3d',
+      counties: ['taoyuan', 'hsinchu_county', 'hsinchu_city', 'miaoli'],
+    },
+    central: {
+      id: 'central',
+      name: '中彰投雲',
+      color: '#d8b638',
+      counties: ['taichung', 'changhua', 'nantou', 'yunlin'],
+    },
+    chianan: {
+      id: 'chianan',
+      name: '嘉南',
+      color: '#5ca35f',
+      counties: ['chiayi_county', 'chiayi_city', 'tainan'],
+    },
+    kaoping: {
+      id: 'kaoping',
+      name: '高屏',
+      color: '#3f8fb8',
+      counties: ['kaohsiung', 'pingtung'],
+    },
+    east: {
+      id: 'east',
+      name: '宜花東',
+      color: '#6c78c9',
+      counties: ['yilan', 'hualien', 'taitung'],
+    },
+    islands: {
+      id: 'islands',
+      name: '澎金馬',
+      color: '#9b66b5',
+      counties: ['penghu', 'kinmen', 'lienchiang'],
+    },
+  };
+
+  const MAIN_RING = [
+    'start',
+    'keelung',
+    'chance_1',
+    'yilan',
+    'hualien',
+    'fate_1',
+    'taitung',
+    'chance_2',
+    'pingtung',
+    'rest',
+    'kaohsiung',
+    'tainan',
+    'fate_2',
+    'chiayi_county',
+    'chiayi_city',
+    'yunlin',
+    'tax_1',
+    'changhua',
+    'taichung',
+    'chance_3',
+    'miaoli',
+    'hsinchu_city',
+    'hsinchu_county',
+    'fate_3',
+    'taoyuan',
+    'jail',
+    'new_taipei',
+    'taipei',
+  ];
+
+  const NODES = {
+    // Special nodes (10)
+    start: { id: 'start', name: '起點', type: 'start' },
+    chance_1: { id: 'chance_1', name: '機會', type: 'chance' },
+    fate_1: { id: 'fate_1', name: '命運', type: 'fate' },
+    chance_2: { id: 'chance_2', name: '機會', type: 'chance' },
+    rest: { id: 'rest', name: '墾丁休憩站', type: 'rest' },
+    fate_2: { id: 'fate_2', name: '命運', type: 'fate' },
+    tax_1: { id: 'tax_1', name: '綜合所得稅', type: 'tax', taxAmount: 1000 },
+    chance_3: { id: 'chance_3', name: '機會', type: 'chance' },
+    fate_3: { id: 'fate_3', name: '命運', type: 'fate' },
+    jail: { id: 'jail', name: '留置所', type: 'jail' },
+
+    // 北北基 (3)
+    taipei: {
+      id: 'taipei',
+      name: '台北市',
+      type: 'property',
+      region: 'north',
+      price: 3600,
+      upgradeCost: 1800,
+      rents: [450, 1100, 2100, 3400, 5000],
+    },
+    new_taipei: {
+      id: 'new_taipei',
+      name: '新北市',
+      type: 'property',
+      region: 'north',
+      price: 3000,
+      upgradeCost: 1500,
+      rents: [360, 900, 1700, 2700, 4000],
+    },
+    keelung: {
+      id: 'keelung',
+      name: '基隆市',
+      type: 'property',
+      region: 'north',
+      price: 1800,
+      upgradeCost: 900,
+      rents: [200, 520, 1000, 1650, 2500],
+    },
+
+    // 桃竹苗 (4)
+    taoyuan: {
+      id: 'taoyuan',
+      name: '桃園市',
+      type: 'property',
+      region: 'taozhumiao',
+      price: 2600,
+      upgradeCost: 1300,
+      rents: [300, 760, 1450, 2300, 3400],
+    },
+    hsinchu_county: {
+      id: 'hsinchu_county',
+      name: '新竹縣',
+      type: 'property',
+      region: 'taozhumiao',
+      price: 2000,
+      upgradeCost: 1000,
+      rents: [220, 580, 1100, 1800, 2700],
+    },
+    hsinchu_city: {
+      id: 'hsinchu_city',
+      name: '新竹市',
+      type: 'property',
+      region: 'taozhumiao',
+      price: 2400,
+      upgradeCost: 1200,
+      rents: [280, 700, 1350, 2150, 3200],
+    },
+    miaoli: {
+      id: 'miaoli',
+      name: '苗栗縣',
+      type: 'property',
+      region: 'taozhumiao',
+      price: 1600,
+      upgradeCost: 800,
+      rents: [180, 460, 900, 1450, 2200],
+    },
+
+    // 中彰投雲 (4)
+    taichung: {
+      id: 'taichung',
+      name: '台中市',
+      type: 'property',
+      region: 'central',
+      price: 2800,
+      upgradeCost: 1400,
+      rents: [340, 840, 1600, 2550, 3800],
+    },
+    changhua: {
+      id: 'changhua',
+      name: '彰化縣',
+      type: 'property',
+      region: 'central',
+      price: 1800,
+      upgradeCost: 900,
+      rents: [200, 520, 1000, 1650, 2500],
+    },
+    nantou: {
+      id: 'nantou',
+      name: '南投縣',
+      type: 'property',
+      region: 'central',
+      price: 1700,
+      upgradeCost: 850,
+      rents: [190, 500, 960, 1550, 2350],
+    },
+    yunlin: {
+      id: 'yunlin',
+      name: '雲林縣',
+      type: 'property',
+      region: 'central',
+      price: 1500,
+      upgradeCost: 750,
+      rents: [160, 420, 820, 1350, 2000],
+    },
+
+    // 嘉南 (3)
+    chiayi_county: {
+      id: 'chiayi_county',
+      name: '嘉義縣',
+      type: 'property',
+      region: 'chianan',
+      price: 1600,
+      upgradeCost: 800,
+      rents: [180, 460, 900, 1450, 2200],
+    },
+    chiayi_city: {
+      id: 'chiayi_city',
+      name: '嘉義市',
+      type: 'property',
+      region: 'chianan',
+      price: 1700,
+      upgradeCost: 850,
+      rents: [190, 500, 960, 1550, 2350],
+    },
+    tainan: {
+      id: 'tainan',
+      name: '台南市',
+      type: 'property',
+      region: 'chianan',
+      price: 2500,
+      upgradeCost: 1250,
+      rents: [290, 730, 1400, 2250, 3300],
+    },
+
+    // 高屏 (2)
+    kaohsiung: {
+      id: 'kaohsiung',
+      name: '高雄市',
+      type: 'property',
+      region: 'kaoping',
+      price: 2900,
+      upgradeCost: 1450,
+      rents: [350, 860, 1650, 2650, 3900],
+    },
+    pingtung: {
+      id: 'pingtung',
+      name: '屏東縣',
+      type: 'property',
+      region: 'kaoping',
+      price: 1800,
+      upgradeCost: 900,
+      rents: [200, 520, 1000, 1650, 2500],
+    },
+
+    // 宜花東 (3)
+    yilan: {
+      id: 'yilan',
+      name: '宜蘭縣',
+      type: 'property',
+      region: 'east',
+      price: 2000,
+      upgradeCost: 1000,
+      rents: [220, 580, 1100, 1800, 2700],
+    },
+    hualien: {
+      id: 'hualien',
+      name: '花蓮縣',
+      type: 'property',
+      region: 'east',
+      price: 2100,
+      upgradeCost: 1050,
+      rents: [240, 620, 1180, 1900, 2850],
+    },
+    taitung: {
+      id: 'taitung',
+      name: '台東縣',
+      type: 'property',
+      region: 'east',
+      price: 1900,
+      upgradeCost: 950,
+      rents: [210, 550, 1050, 1700, 2600],
+    },
+
+    // 澎金馬離島 (3)
+    penghu: {
+      id: 'penghu',
+      name: '澎湖縣',
+      type: 'property',
+      region: 'islands',
+      price: 1400,
+      upgradeCost: 800,
+      rents: [260, 680, 1300, 2100, 3100],
+      isIsland: true,
+    },
+    kinmen: {
+      id: 'kinmen',
+      name: '金門縣',
+      type: 'property',
+      region: 'islands',
+      price: 1300,
+      upgradeCost: 750,
+      rents: [240, 640, 1220, 1950, 2900],
+      isIsland: true,
+    },
+    lienchiang: {
+      id: 'lienchiang',
+      name: '連江縣',
+      type: 'property',
+      region: 'islands',
+      price: 1200,
+      upgradeCost: 700,
+      rents: [220, 600, 1150, 1850, 2750],
+      isIsland: true,
+    },
+  };
+
+  // Build directed/selectable edges from MAIN_RING plus inland branch and offshore sea/air links
+  const EDGES = {};
+  for (let i = 0; i < MAIN_RING.length; i++) {
+    const from = MAIN_RING[i];
+    const to = MAIN_RING[(i + 1) % MAIN_RING.length];
+    EDGES[from] = [
+      {
+        to,
+        cost: 0,
+        label: `環島往${NODES[to].name}`,
+        kind: 'main',
+      },
+    ];
+  }
+
+  // Inland branch: hualien <-> nantou <-> taichung
+  EDGES.hualien.push({
+    to: 'nantou',
+    cost: 0,
+    label: '中橫往南投縣',
+    kind: 'branch',
+  });
+  EDGES.taichung.push({
+    to: 'nantou',
+    cost: 0,
+    label: '中橫往南投縣',
+    kind: 'branch',
+  });
+  EDGES.nantou = [
+    { to: 'taichung', cost: 0, label: '往台中市', kind: 'branch' },
+    { to: 'hualien', cost: 0, label: '往花蓮縣', kind: 'branch' },
+  ];
+
+  // Offshore sea/air routes (paid entry, free return)
+  EDGES.kaohsiung.push({
+    to: 'penghu',
+    cost: 200,
+    label: '搭船/機往澎湖縣',
+    kind: 'sea',
+  });
+  EDGES.chiayi_county.push({
+    to: 'penghu',
+    cost: 200,
+    label: '搭船/機往澎湖縣',
+    kind: 'sea',
+  });
+  EDGES.taichung.push({
+    to: 'kinmen',
+    cost: 300,
+    label: '搭機往金門縣',
+    kind: 'sea',
+  });
+  EDGES.new_taipei.push({
+    to: 'lienchiang',
+    cost: 300,
+    label: '搭船/機往連江縣',
+    kind: 'sea',
+  });
+
+  EDGES.penghu = [
+    { to: 'kaohsiung', cost: 0, label: '返回高雄市', kind: 'sea' },
+    { to: 'chiayi_county', cost: 0, label: '返回嘉義縣', kind: 'sea' },
+  ];
+  EDGES.kinmen = [
+    { to: 'taichung', cost: 0, label: '返回台中市', kind: 'sea' },
+  ];
+  EDGES.lienchiang = [
+    { to: 'new_taipei', cost: 0, label: '返回新北市', kind: 'sea' },
+  ];
+
+  const BOARD = {
+    REGIONS,
+    NODES,
+    MAIN_RING,
+    EDGES,
+    LEVEL_LABELS,
+  };
+
+  if (typeof window !== 'undefined') {
+    window.TaiwanMonopoly = window.TaiwanMonopoly || {};
+    window.TaiwanMonopoly.BOARD = BOARD;
+  }
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = BOARD;
+  }
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+  <script>
+/* === data/cards.js === */
+(function (global) {
+  'use strict';
+
+  const chance = [
+    {
+      id: 'chance_01',
+      deck: 'chance',
+      title: '夜市擺攤大賺',
+      text: '在士林夜市試賣鹽酥雞大排長龍，淨賺 $1,500！',
+      effect: { type: 'cash', amount: 1500 },
+    },
+    {
+      id: 'chance_02',
+      deck: 'chance',
+      title: '統一發票中獎',
+      text: '超商買茶葉蛋竟然對中三獎，獲得 $1,000！',
+      effect: { type: 'cash', amount: 1000 },
+    },
+    {
+      id: 'chance_03',
+      deck: 'chance',
+      title: '政府觀光補助',
+      text: '推廣在地旅遊有成，每擁有 1 個縣市領取補助 $300！',
+      effect: { type: 'per_property', amount: 300 },
+    },
+    {
+      id: 'chance_04',
+      deck: 'chance',
+      title: '高鐵直達台北',
+      text: '搭乘高鐵北上談生意，直達台北市並可領取經過起點獎金。',
+      effect: { type: 'move_to', targetId: 'taipei', passStartBonus: true },
+    },
+    {
+      id: 'chance_05',
+      deck: 'chance',
+      title: '生日快樂',
+      text: '今天是你的生日！每位朋友包紅包 $300 給你。',
+      effect: { type: 'all_players', amount: 300 },
+    },
+    {
+      id: 'chance_06',
+      deck: 'chance',
+      title: '熱氣球嘉年華',
+      text: '搭上鹿野高台熱氣球飛越花東縱谷，前往台東縣。',
+      effect: { type: 'move_to', targetId: 'taitung', passStartBonus: false },
+    },
+    {
+      id: 'chance_07',
+      deck: 'chance',
+      title: '台南小吃探險',
+      text: '突然好想吃牛肉湯與碗粿，立刻前往台南市！',
+      effect: { type: 'move_to', targetId: 'tainan', passStartBonus: false },
+    },
+    {
+      id: 'chance_08',
+      deck: 'chance',
+      title: '金門高粱熱賣',
+      text: '代購金門高粱大受歡迎，獲利 $800！',
+      effect: { type: 'cash', amount: 800 },
+    },
+    {
+      id: 'chance_09',
+      deck: 'chance',
+      title: '離島跳島券',
+      text: '抽中澎湖花火節免費機票，直飛澎湖縣！',
+      effect: { type: 'move_to', targetId: 'penghu', passStartBonus: false },
+    },
+    {
+      id: 'chance_10',
+      deck: 'chance',
+      title: '竹科年終分紅',
+      text: '投資科技股迎來大豐收，領取現金 $1,200！',
+      effect: { type: 'cash', amount: 1200 },
+    },
+    {
+      id: 'chance_11',
+      deck: 'chance',
+      title: '大甲媽祖繞境',
+      text: '參加祈福行程順風順水，獲得平安發財金 $600！',
+      effect: { type: 'cash', amount: 600 },
+    },
+    {
+      id: 'chance_12',
+      deck: 'chance',
+      title: '環島出發領獎金',
+      text: '受邀擔任觀光大使，立刻回到起點！',
+      effect: { type: 'move_to', targetId: 'start', passStartBonus: true },
+    },
+    {
+      id: 'chance_13',
+      deck: 'chance',
+      title: '日月潭賞景',
+      text: '趁天氣晴朗走中橫賞景，直接前往南投縣。',
+      effect: { type: 'move_to', targetId: 'nantou', passStartBonus: false },
+    },
+    {
+      id: 'chance_14',
+      deck: 'chance',
+      title: '廟口美食節',
+      text: '舉辦基隆廟口特色市集大成功，進帳 $900！',
+      effect: { type: 'cash', amount: 900 },
+    },
+    {
+      id: 'chance_15',
+      deck: 'chance',
+      title: '國旅券加碼',
+      text: '幸運抽中觀光加碼券，獲得 $500 旅遊金！',
+      effect: { type: 'cash', amount: 500 },
+    },
+  ];
+
+  const fate = [
+    {
+      id: 'fate_01',
+      deck: 'fate',
+      title: '超速照相罰單',
+      text: '在國道忘記減速被拍了一張，繳交罰鍰 $500。',
+      effect: { type: 'cash', amount: -500 },
+    },
+    {
+      id: 'fate_02',
+      deck: 'fate',
+      title: '請大家喝珍奶',
+      text: '下午茶心情大好，請每位朋友喝一杯手搖珍奶（每人 $300）。',
+      effect: { type: 'all_players', amount: -300 },
+    },
+    {
+      id: 'fate_03',
+      deck: 'fate',
+      title: '防震修繕費',
+      text: '加強建築耐震結構，每擁有 1 個縣市支付 $250。',
+      effect: { type: 'per_property', amount: -250 },
+    },
+    {
+      id: 'fate_04',
+      deck: 'fate',
+      title: '颱風停班停課',
+      text: '強颱來襲需配合防災管制，送入留置所休息 1 回合。',
+      effect: { type: 'jail' },
+    },
+    {
+      id: 'fate_05',
+      deck: 'fate',
+      title: '健保補充保費',
+      text: '收到額外股利通知，補繳健保補充保費 $800。',
+      effect: { type: 'cash', amount: -800 },
+    },
+    {
+      id: 'fate_06',
+      deck: 'fate',
+      title: '墾丁度假放鬆',
+      text: '陽光沙灘呼喚著你，前往墾丁休憩站休息一下。',
+      effect: { type: 'move_to', targetId: 'rest', passStartBonus: false },
+    },
+    {
+      id: 'fate_07',
+      deck: 'fate',
+      title: '強風吹回花蓮',
+      text: '東北季風與落山風太強，意外被吹回花蓮縣！',
+      effect: { type: 'move_to', targetId: 'hualien', passStartBonus: false },
+    },
+    {
+      id: 'fate_08',
+      deck: 'fate',
+      title: '機車拖吊費',
+      text: '巷口紅線臨停被拖吊，支付拖吊與保管費 $600。',
+      effect: { type: 'cash', amount: -600 },
+    },
+    {
+      id: 'fate_09',
+      deck: 'fate',
+      title: '夏季電費暴增',
+      text: '冷氣開一整個月，收到驚人電費帳單 $700。',
+      effect: { type: 'cash', amount: -700 },
+    },
+    {
+      id: 'fate_10',
+      deck: 'fate',
+      title: '紅白包炸彈',
+      text: '朋友們同時辦喜事，包給銀行禮金 $1,000。',
+      effect: { type: 'cash', amount: -1000 },
+    },
+    {
+      id: 'fate_11',
+      deck: 'fate',
+      title: '雪隧大塞車',
+      text: '週末收假堵在雪山隧道，改道前往宜蘭縣。',
+      effect: { type: 'move_to', targetId: 'yilan', passStartBonus: false },
+    },
+    {
+      id: 'fate_12',
+      deck: 'fate',
+      title: '房屋稅開徵',
+      text: '五月報稅季來臨，每擁有 1 個縣市繳納 $200。',
+      effect: { type: 'per_property', amount: -200 },
+    },
+    {
+      id: 'fate_13',
+      deck: 'fate',
+      title: '手機螢幕摔裂',
+      text: '邊逛夜市邊滑手機失手掉落，維修費 $400。',
+      effect: { type: 'cash', amount: -400 },
+    },
+    {
+      id: 'fate_14',
+      deck: 'fate',
+      title: '意外中獎刮刮樂',
+      text: '路邊買張刮刮樂居然回本還倒賺，獲得 $700！',
+      effect: { type: 'cash', amount: 700 },
+    },
+    {
+      id: 'fate_15',
+      deck: 'fate',
+      title: '直航馬祖藍眼淚',
+      text: '聽說今晚有藍眼淚大爆發，立刻飛往連江縣！',
+      effect: { type: 'move_to', targetId: 'lienchiang', passStartBonus: false },
+    },
+  ];
+
+  const CARDS = {
+    chance,
+    fate,
+  };
+
+  if (typeof window !== 'undefined') {
+    window.TaiwanMonopoly = window.TaiwanMonopoly || {};
+    window.TaiwanMonopoly.CARDS = CARDS;
+  }
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = CARDS;
+  }
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+  <script>
+/* === js/state.js === */
+(function (global) {
+  'use strict';
+
+  const hasWindow = typeof window !== 'undefined';
+  const BOARD =
+    (hasWindow && window.TaiwanMonopoly && window.TaiwanMonopoly.BOARD) ||
+    (typeof require === 'function' ? require('../data/board.js') : null);
+  const CARDS =
+    (hasWindow && window.TaiwanMonopoly && window.TaiwanMonopoly.CARDS) ||
+    (typeof require === 'function' ? require('../data/cards.js') : null);
+
+  if (!BOARD || !CARDS) {
+    throw new Error('BOARD and CARDS data must be loaded before js/state.js');
+  }
+
+  const CONFIG = {
+    startCash: 15000,
+    startSalary: 2000,
+    taxAmount: 1000,
+    bailCost: 500,
+    monopolyMultiplier: 1.5,
+    sellRatio: 0.7,
+    maxLevel: 4,
+  };
+
+  function shuffleArray(items, rng) {
+    const arr = items.slice();
+    const rand = typeof rng === 'function' ? rng : Math.random;
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      const tmp = arr[i];
+      arr[i] = arr[j];
+      arr[j] = tmp;
+    }
+    return arr;
+  }
+
+  function createGameState(playerConfigs, options) {
+    if (
+      !Array.isArray(playerConfigs) ||
+      playerConfigs.length < 2 ||
+      playerConfigs.length > 4
+    ) {
+      throw new Error('playerConfigs must be an array of 2 to 4 players');
+    }
+
+    const opts = options || {};
+    const startCash =
+      typeof opts.startCash === 'number' ? opts.startCash : CONFIG.startCash;
+    const shouldShuffle = opts.shuffleDecks !== false;
+    const rng = opts.rng;
+
+    const players = playerConfigs.map((cfg, index) => ({
+      id: cfg.id || `p${index + 1}`,
+      name: cfg.name || `玩家${index + 1}`,
+      color: cfg.color || '#e05a47',
+      token: cfg.token || `token_${index + 1}`,
+      cash: startCash,
+      nodeId: 'start',
+      prevNodeId: null,
+      inJail: false,
+      jailTurns: 0,
+      bankrupt: false,
+    }));
+
+    const properties = {};
+    const nodeIds = Object.keys(BOARD.NODES);
+    for (let i = 0; i < nodeIds.length; i++) {
+      const node = BOARD.NODES[nodeIds[i]];
+      if (node.type === 'property') {
+        properties[node.id] = { ownerId: null, level: 0 };
+      }
+    }
+
+    const chanceCards = shouldShuffle
+      ? shuffleArray(CARDS.chance, rng)
+      : CARDS.chance.slice();
+    const fateCards = shouldShuffle
+      ? shuffleArray(CARDS.fate, rng)
+      : CARDS.fate.slice();
+
+    return {
+      config: { ...CONFIG },
+      phase: 'READY',
+      turnNumber: 1,
+      activePlayerIndex: 0,
+      activePlayerId: players[0].id,
+      stepsRemaining: 0,
+      lastDice: null,
+      pendingDebt: null,
+      winnerId: null,
+      players,
+      properties,
+      decks: {
+        chance: { draw: chanceCards, discard: [] },
+        fate: { draw: fateCards, discard: [] },
+      },
+      log: [],
+    };
+  }
+
+  function hasRegionMonopoly(state, playerId, regionId) {
+    if (!state || !playerId || !regionId) return false;
+    const region = BOARD.REGIONS[regionId];
+    if (!region || !Array.isArray(region.counties) || region.counties.length === 0) {
+      return false;
+    }
+    for (let i = 0; i < region.counties.length; i++) {
+      const prop = state.properties[region.counties[i]];
+      if (!prop || prop.ownerId !== playerId) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  function calcRent(state, nodeId) {
+    const node = BOARD.NODES[nodeId];
+    const prop = state && state.properties ? state.properties[nodeId] : null;
+    if (!node || node.type !== 'property' || !prop || !prop.ownerId) {
+      return 0;
+    }
+    const level = Math.max(0, Math.min(CONFIG.maxLevel, prop.level || 0));
+    const baseRent = node.rents[level];
+    if (hasRegionMonopoly(state, prop.ownerId, node.region)) {
+      return Math.round(baseRent * CONFIG.monopolyMultiplier);
+    }
+    return baseRent;
+  }
+
+  function calcPropertyInvested(nodeId, level) {
+    const node = BOARD.NODES[nodeId];
+    if (!node || node.type !== 'property') {
+      return 0;
+    }
+    const lvl = Math.max(0, Math.min(CONFIG.maxLevel, level || 0));
+    return node.price + lvl * node.upgradeCost;
+  }
+
+  function calcSellValue(nodeId, level) {
+    return Math.round(calcPropertyInvested(nodeId, level) * CONFIG.sellRatio);
+  }
+
+  function calcPlayerNetWorth(state, playerId) {
+    if (!state || !playerId) return 0;
+    const player = state.players.find((p) => p.id === playerId);
+    if (!player || player.bankrupt) return 0;
+    let total = player.cash;
+    const propIds = Object.keys(state.properties);
+    for (let i = 0; i < propIds.length; i++) {
+      const nodeId = propIds[i];
+      const prop = state.properties[nodeId];
+      if (prop.ownerId === playerId) {
+        total += calcPropertyInvested(nodeId, prop.level);
+      }
+    }
+    return total;
+  }
+
+  function getAvailableNextEdges(state, playerId) {
+    if (!state || !playerId) return [];
+    const player = state.players.find((p) => p.id === playerId);
+    if (!player) return [];
+    const allEdges = BOARD.EDGES[player.nodeId] || [];
+    if (allEdges.length === 0) return [];
+
+    // Single-exit islands (e.g., kinmen, lienchiang) must allow returning to prevNodeId
+    let candidates = allEdges;
+    if (allEdges.length > 1 && player.prevNodeId) {
+      const filtered = allEdges.filter((edge) => edge.to !== player.prevNodeId);
+      if (filtered.length > 0) {
+        candidates = filtered;
+      }
+    }
+
+    return candidates.map((edge) => ({
+      to: edge.to,
+      cost: edge.cost,
+      label: edge.label,
+      kind: edge.kind,
+      affordable: player.cash >= edge.cost,
+    }));
+  }
+
+  const State = {
+    CONFIG,
+    createGameState,
+    hasRegionMonopoly,
+    calcRent,
+    calcPropertyInvested,
+    calcSellValue,
+    calcPlayerNetWorth,
+    getAvailableNextEdges,
+  };
+
+  if (hasWindow) {
+    window.TaiwanMonopoly = window.TaiwanMonopoly || {};
+    window.TaiwanMonopoly.State = State;
+  }
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = State;
+  }
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+  <script>
+/* === js/engine.js === */
+(function (global) {
+  'use strict';
+
+  const hasWindow = typeof window !== 'undefined';
+  const BOARD =
+    (hasWindow && window.TaiwanMonopoly && window.TaiwanMonopoly.BOARD) ||
+    (typeof require === 'function' ? require('../data/board.js') : null);
+  const CARDS =
+    (hasWindow && window.TaiwanMonopoly && window.TaiwanMonopoly.CARDS) ||
+    (typeof require === 'function' ? require('../data/cards.js') : null);
+  const State =
+    (hasWindow && window.TaiwanMonopoly && window.TaiwanMonopoly.State) ||
+    (typeof require === 'function' ? require('./state.js') : null);
+
+  if (!BOARD || !CARDS || !State) {
+    throw new Error('BOARD, CARDS, and State must be loaded before js/engine.js');
+  }
+
+  const { CONFIG } = State;
+
+  function getActivePlayer(state) {
+    return state.players[state.activePlayerIndex];
+  }
+
+  function getPlayerById(state, playerId) {
+    return state.players.find((p) => p.id === playerId) || null;
+  }
+
+  function shuffleInPlace(arr, rng) {
+    const rand = typeof rng === 'function' ? rng : Math.random;
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      const tmp = arr[i];
+      arr[i] = arr[j];
+      arr[j] = tmp;
+    }
+    return arr;
+  }
+
+  function rollDice(state, rng) {
+    const rand = typeof rng === 'function' ? rng : Math.random;
+    const die1 = Math.floor(rand() * 6) + 1;
+    const die2 = Math.floor(rand() * 6) + 1;
+    const total = die1 + die2;
+
+    state.lastDice = { die1, die2, total };
+    state.stepsRemaining = total;
+    state.phase = 'MOVING';
+
+    // Doubles do NOT grant an extra turn (1 roll per turn).
+    return { die1, die2, total };
+  }
+
+  function payBailAndRoll(state, rng) {
+    const player = getActivePlayer(state);
+    if (!player || !player.inJail) {
+      return { ok: false };
+    }
+    if (player.cash < CONFIG.bailCost) {
+      return { ok: false };
+    }
+    player.cash -= CONFIG.bailCost;
+    player.inJail = false;
+    player.jailTurns = 0;
+
+    const rolled = rollDice(state, rng);
+    return {
+      ok: true,
+      die1: rolled.die1,
+      die2: rolled.die2,
+      total: rolled.total,
+    };
+  }
+
+  function skipTurnInJail(state) {
+    const player = getActivePlayer(state);
+    if (!player || !player.inJail) return;
+
+    player.jailTurns = Math.max(0, (player.jailTurns || 1) - 1);
+    if (player.jailTurns === 0) {
+      player.inJail = false;
+    }
+    state.stepsRemaining = 0;
+    state.phase = 'ACTION';
+  }
+
+  function stepOnce(state, targetNodeId) {
+    const player = getActivePlayer(state);
+    if (!player || state.stepsRemaining <= 0) {
+      state.phase = 'ACTION';
+      return { status: 'arrived', passedStart: false, farePaid: 0 };
+    }
+
+    const options = State.getAvailableNextEdges(state, player.id);
+    if (options.length === 0) {
+      state.stepsRemaining = 0;
+      state.phase = 'ACTION';
+      return { status: 'arrived', passedStart: false, farePaid: 0 };
+    }
+
+    let chosen = null;
+    if (targetNodeId) {
+      chosen = options.find((edge) => edge.to === targetNodeId) || null;
+      if (!chosen || !chosen.affordable) {
+        state.phase = 'WAITING_CHOICE';
+        return { status: 'choose', passedStart: false, farePaid: 0, options };
+      }
+    } else if (options.length > 1) {
+      state.phase = 'WAITING_CHOICE';
+      return { status: 'choose', passedStart: false, farePaid: 0, options };
+    } else {
+      chosen = options[0];
+      if (!chosen.affordable) {
+        state.phase = 'WAITING_CHOICE';
+        return { status: 'choose', passedStart: false, farePaid: 0, options };
+      }
+    }
+
+    let farePaid = 0;
+    if (chosen.cost > 0) {
+      player.cash -= chosen.cost;
+      farePaid = chosen.cost;
+    }
+
+    player.prevNodeId = player.nodeId;
+    player.nodeId = chosen.to;
+    state.stepsRemaining -= 1;
+
+    let passedStart = false;
+    if (chosen.to === 'start') {
+      player.cash += CONFIG.startSalary;
+      passedStart = true;
+    }
+
+    if (state.stepsRemaining === 0) {
+      state.phase = 'ACTION';
+      return { status: 'arrived', passedStart, farePaid };
+    }
+
+    state.phase = 'MOVING';
+    return { status: 'moved', passedStart, farePaid };
+  }
+
+  function settleDebtOrBankrupt(state, amount, creditorId, recipients) {
+    const player = getActivePlayer(state);
+    if (!player) return { ok: false };
+    if (amount <= 0) return { ok: true };
+
+    const validRecipients = Array.isArray(recipients) && recipients.length > 0
+      ? recipients.filter((r) => r && r.playerId && r.amount > 0)
+      : null;
+
+    if (player.cash >= amount) {
+      player.cash -= amount;
+      if (validRecipients) {
+        for (let i = 0; i < validRecipients.length; i++) {
+          const rec = getPlayerById(state, validRecipients[i].playerId);
+          if (rec && !rec.bankrupt) {
+            rec.cash += validRecipients[i].amount;
+          }
+        }
+      } else if (creditorId) {
+        const creditor = getPlayerById(state, creditorId);
+        if (creditor && !creditor.bankrupt) {
+          creditor.cash += amount;
+        }
+      }
+      if (state.pendingDebt && state.pendingDebt.playerId === player.id) {
+        state.pendingDebt = null;
+      }
+      return { ok: true };
+    }
+
+    const pendingDebt = {
+      playerId: player.id,
+      amount,
+      creditorId: creditorId || null,
+      recipients: validRecipients || null,
+    };
+    state.pendingDebt = pendingDebt;
+    state.phase = 'DEBT';
+    return { ok: false, pendingDebt };
+  }
+
+  function resolveLanding(state) {
+    const player = getActivePlayer(state);
+    const node = BOARD.NODES[player.nodeId];
+
+    if (node.type === 'start') {
+      // Salary is already granted once when entering 'start' in stepOnce or applyCard.
+      return { type: 'start', nodeId: node.id, name: node.name };
+    }
+    if (node.type === 'rest') {
+      return { type: 'rest', nodeId: node.id, name: node.name };
+    }
+    if (node.type === 'jail') {
+      return {
+        type: 'jail',
+        nodeId: node.id,
+        name: node.name,
+        justVisiting: !player.inJail,
+      };
+    }
+    if (node.type === 'tax') {
+      const amount =
+        typeof node.taxAmount === 'number' ? node.taxAmount : CONFIG.taxAmount;
+      const settlement = settleDebtOrBankrupt(state, amount, null);
+      return {
+        type: 'tax',
+        nodeId: node.id,
+        name: node.name,
+        amount,
+        ok: settlement.ok,
+        pendingDebt: settlement.pendingDebt || null,
+      };
+    }
+    if (node.type === 'chance' || node.type === 'fate') {
+      return { type: node.type, nodeId: node.id, name: node.name };
+    }
+
+    // Property
+    const prop = state.properties[node.id];
+    if (!prop.ownerId) {
+      return {
+        type: 'unowned_property',
+        nodeId: node.id,
+        name: node.name,
+        price: node.price,
+        canAfford: player.cash >= node.price,
+      };
+    }
+    if (prop.ownerId === player.id) {
+      return {
+        type: 'own_property',
+        nodeId: node.id,
+        name: node.name,
+        level: prop.level,
+        upgradeCost: node.upgradeCost,
+        canUpgrade: prop.level < CONFIG.maxLevel && player.cash >= node.upgradeCost,
+      };
+    }
+
+    const rent = State.calcRent(state, node.id);
+    const owner = getPlayerById(state, prop.ownerId);
+    const settlement = settleDebtOrBankrupt(state, rent, prop.ownerId);
+    return {
+      type: 'rent',
+      nodeId: node.id,
+      name: node.name,
+      ownerId: prop.ownerId,
+      ownerName: owner ? owner.name : null,
+      rent,
+      ok: settlement.ok,
+      pendingDebt: settlement.pendingDebt || null,
+    };
+  }
+
+  function buyProperty(state, nodeId) {
+    const player = getActivePlayer(state);
+    const node = BOARD.NODES[nodeId];
+    const prop = state.properties[nodeId];
+
+    if (!player || !node || node.type !== 'property' || !prop || prop.ownerId) {
+      return { ok: false };
+    }
+    if (player.cash < node.price) {
+      return { ok: false };
+    }
+
+    player.cash -= node.price;
+    prop.ownerId = player.id;
+    prop.level = 0;
+    return { ok: true };
+  }
+
+  function upgradeProperty(state, nodeId) {
+    const player = getActivePlayer(state);
+    const node = BOARD.NODES[nodeId];
+    const prop = state.properties[nodeId];
+
+    if (
+      !player ||
+      !node ||
+      node.type !== 'property' ||
+      !prop ||
+      prop.ownerId !== player.id
+    ) {
+      return { ok: false };
+    }
+    if (prop.level >= CONFIG.maxLevel) {
+      return { ok: false };
+    }
+    if (player.cash < node.upgradeCost) {
+      return { ok: false };
+    }
+
+    player.cash -= node.upgradeCost;
+    prop.level += 1;
+    return { ok: true, level: prop.level };
+  }
+
+  function drawCard(state, deckName, rng) {
+    const deck = state.decks && state.decks[deckName];
+    if (!deck) {
+      throw new Error(`Unknown deck: ${deckName}`);
+    }
+    if (deck.draw.length === 0) {
+      if (deck.discard.length === 0) {
+        throw new Error(`Deck is empty: ${deckName}`);
+      }
+      deck.draw = shuffleInPlace(deck.discard.slice(), rng);
+      deck.discard = [];
+    }
+    const card = deck.draw.shift();
+    deck.discard.push(card);
+    return card;
+  }
+
+  function applyCard(state, card) {
+    const player = getActivePlayer(state);
+    const effect = card.effect || {};
+
+    if (effect.type === 'cash') {
+      if (effect.amount >= 0) {
+        player.cash += effect.amount;
+        return { message: card.text, ok: true };
+      }
+      const settlement = settleDebtOrBankrupt(state, -effect.amount, null);
+      return {
+        message: card.text,
+        ok: settlement.ok,
+        pendingDebt: settlement.pendingDebt || null,
+      };
+    }
+
+    if (effect.type === 'all_players') {
+      const others = state.players.filter((p) => p.id !== player.id && !p.bankrupt);
+      if (effect.amount >= 0) {
+        for (let i = 0; i < others.length; i++) {
+          const transfer = Math.min(others[i].cash, effect.amount);
+          others[i].cash -= transfer;
+          player.cash += transfer;
+        }
+        return { message: card.text, ok: true };
+      }
+      const perPlayer = -effect.amount;
+      const total = perPlayer * others.length;
+      if (player.cash >= total) {
+        player.cash -= total;
+        for (let i = 0; i < others.length; i++) {
+          others[i].cash += perPlayer;
+        }
+        return { message: card.text, ok: true };
+      }
+      const recipients = others.map((p) => ({ playerId: p.id, amount: perPlayer }));
+      const settlement = settleDebtOrBankrupt(state, total, null, recipients);
+      return {
+        message: card.text,
+        ok: settlement.ok,
+        pendingDebt: settlement.pendingDebt || null,
+      };
+    }
+
+    if (effect.type === 'per_property') {
+      const ownedCount = Object.keys(state.properties).filter(
+        (id) => state.properties[id].ownerId === player.id
+      ).length;
+      const total = ownedCount * effect.amount;
+      if (total >= 0) {
+        player.cash += total;
+        return { message: card.text, ok: true };
+      }
+      const settlement = settleDebtOrBankrupt(state, -total, null);
+      return {
+        message: card.text,
+        ok: settlement.ok,
+        pendingDebt: settlement.pendingDebt || null,
+      };
+    }
+
+    if (effect.type === 'move_to') {
+      const targetId = effect.targetId;
+      let passedStart = false;
+      if (effect.passStartBonus === true) {
+        player.cash += CONFIG.startSalary;
+        passedStart = true;
+      }
+      player.prevNodeId = null;
+      player.nodeId = targetId;
+      state.stepsRemaining = 0;
+      return {
+        message: card.text,
+        movedTo: targetId,
+        passedStart,
+        ok: true,
+      };
+    }
+
+    if (effect.type === 'jail') {
+      player.prevNodeId = player.nodeId;
+      player.nodeId = 'jail';
+      player.inJail = true;
+      player.jailTurns = 1;
+      state.stepsRemaining = 0;
+      return { message: card.text, movedTo: 'jail', ok: true };
+    }
+
+    return { message: card.text || '', ok: true };
+  }
+
+  function sellProperty(state, nodeId) {
+    const player = getActivePlayer(state);
+    const node = BOARD.NODES[nodeId];
+    const prop = state.properties[nodeId];
+
+    if (
+      !player ||
+      !node ||
+      node.type !== 'property' ||
+      !prop ||
+      prop.ownerId !== player.id
+    ) {
+      return { ok: false, refunded: 0 };
+    }
+
+    const refunded = State.calcSellValue(nodeId, prop.level);
+    player.cash += refunded;
+    prop.ownerId = null;
+    prop.level = 0;
+    return { ok: true, refunded };
+  }
+
+  function declareBankruptcy(state, creditorId) {
+    const player = getActivePlayer(state);
+    if (!player || player.bankrupt) {
+      return { winnerId: state.winnerId || null };
+    }
+
+    const remainingCash = Math.max(0, player.cash);
+    const creditor = creditorId ? getPlayerById(state, creditorId) : null;
+    const validCreditor =
+      creditor && !creditor.bankrupt && creditor.id !== player.id
+        ? creditor
+        : null;
+    const multiRecipients =
+      !validCreditor &&
+      state.pendingDebt &&
+      state.pendingDebt.playerId === player.id &&
+      Array.isArray(state.pendingDebt.recipients)
+        ? state.pendingDebt.recipients
+            .map((r) => getPlayerById(state, r.playerId))
+            .filter((p) => p && !p.bankrupt && p.id !== player.id)
+        : [];
+
+    const propIds = Object.keys(state.properties);
+    for (let i = 0; i < propIds.length; i++) {
+      const prop = state.properties[propIds[i]];
+      if (prop.ownerId === player.id) {
+        if (validCreditor) {
+          prop.ownerId = validCreditor.id;
+        } else {
+          prop.ownerId = null;
+          prop.level = 0;
+        }
+      }
+    }
+
+    if (validCreditor) {
+      validCreditor.cash += remainingCash;
+    } else if (multiRecipients.length > 0 && remainingCash > 0) {
+      const share = Math.floor(remainingCash / multiRecipients.length);
+      let remainder = remainingCash % multiRecipients.length;
+      for (let i = 0; i < multiRecipients.length; i++) {
+        multiRecipients[i].cash += share + (remainder > 0 ? 1 : 0);
+        if (remainder > 0) remainder -= 1;
+      }
+    }
+
+    player.cash = 0;
+    player.bankrupt = true;
+    player.inJail = false;
+    player.jailTurns = 0;
+    state.pendingDebt = null;
+
+    const activePlayers = state.players.filter((p) => !p.bankrupt);
+    if (activePlayers.length === 1) {
+      state.winnerId = activePlayers[0].id;
+      state.phase = 'GAME_OVER';
+      return { winnerId: state.winnerId };
+    }
+
+    return { winnerId: null };
+  }
+
+  function nextTurn(state) {
+    if (state.phase === 'GAME_OVER') {
+      return { activePlayerId: state.winnerId };
+    }
+
+    const count = state.players.length;
+    let nextIndex = state.activePlayerIndex;
+    for (let i = 0; i < count; i++) {
+      nextIndex = (nextIndex + 1) % count;
+      if (!state.players[nextIndex].bankrupt) {
+        break;
+      }
+    }
+
+    if (nextIndex <= state.activePlayerIndex) {
+      state.turnNumber += 1;
+    }
+
+    state.activePlayerIndex = nextIndex;
+    state.activePlayerId = state.players[nextIndex].id;
+    state.stepsRemaining = 0;
+    state.lastDice = null;
+    state.pendingDebt = null;
+    state.phase = 'READY';
+
+    return { activePlayerId: state.activePlayerId };
+  }
+
+  const Engine = {
+    rollDice,
+    payBailAndRoll,
+    skipTurnInJail,
+    stepOnce,
+    resolveLanding,
+    buyProperty,
+    upgradeProperty,
+    drawCard,
+    applyCard,
+    settleDebtOrBankrupt,
+    sellProperty,
+    declareBankruptcy,
+    nextTurn,
+  };
+
+  if (hasWindow) {
+    window.TaiwanMonopoly = window.TaiwanMonopoly || {};
+    window.TaiwanMonopoly.Engine = Engine;
+  }
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = Engine;
+  }
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+  <script>
+/* === js/ui.js === */
+(function (global) {
+  'use strict';
+
+  const hasWindow = typeof window !== 'undefined';
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+
+  const DEFAULT_PLAYERS = [
+    { name: '玩家 1', color: '#e05a47', token: '🚗' },
+    { name: '玩家 2', color: '#2b82c9', token: '🛵' },
+    { name: '玩家 3', color: '#2f9e66', token: '🚂' },
+    { name: '玩家 4', color: '#d9822b', token: '🚢' },
+  ];
+
+  const TOKEN_OPTIONS = ['🚗', '🛵', '🚂', '🚢', '✈️', '🧋', '🐢', '🐻'];
+
+  const SPECIAL_STYLE = {
+    start: { fill: '#16a34a', text: '起', label: '起點' },
+    chance: { fill: '#f59e0b', text: '機', label: '機會' },
+    fate: { fill: '#2563eb', text: '命', label: '命運' },
+    tax: { fill: '#dc2626', text: '稅', label: '所得稅' },
+    rest: { fill: '#0891b2', text: '休', label: '休憩站' },
+    jail: { fill: '#475569', text: '獄', label: '留置所' },
+  };
+
+  // Manual label offsets (dx, dy) for crowded northern/central nodes to guarantee legibility
+  const LABEL_OFFSETS = {
+    start: { dx: 0, dy: -16 },
+    keelung: { dx: 26, dy: -6 },
+    taipei: { dx: 28, dy: 4 },
+    new_taipei: { dx: -24, dy: -14 },
+    jail: { dx: -20, dy: -15 },
+    taoyuan: { dx: -28, dy: -4 },
+    fate_3: { dx: 0, dy: -14 },
+    hsinchu_county: { dx: 30, dy: 4 },
+    hsinchu_city: { dx: -28, dy: 6 },
+    miaoli: { dx: -26, dy: 4 },
+    chance_3: { dx: -20, dy: -12 },
+    taichung: { dx: -28, dy: 2 },
+    changhua: { dx: -28, dy: 4 },
+    nantou: { dx: 0, dy: 20 },
+    yunlin: { dx: -28, dy: 4 },
+    tax_1: { dx: -22, dy: -4 },
+    chiayi_city: { dx: 26, dy: -4 },
+    chiayi_county: { dx: -28, dy: 8 },
+    fate_2: { dx: -20, dy: 4 },
+    tainan: { dx: -28, dy: 4 },
+    kaohsiung: { dx: -28, dy: 4 },
+    pingtung: { dx: 28, dy: 4 },
+    rest: { dx: 0, dy: 20 },
+    chance_2: { dx: 22, dy: 4 },
+    taitung: { dx: 28, dy: 4 },
+    fate_1: { dx: 22, dy: 4 },
+    hualien: { dx: 28, dy: 4 },
+    yilan: { dx: 28, dy: 4 },
+    chance_1: { dx: 24, dy: 0 },
+    lienchiang: { dx: 0, dy: 28 },
+    kinmen: { dx: 0, dy: 28 },
+    penghu: { dx: 0, dy: 34 },
+  };
+
+  function getDeps() {
+    const ns = (hasWindow && window.TaiwanMonopoly) || {};
+    return {
+      TAIWAN_PATHS: ns.TAIWAN_PATHS,
+      BOARD: ns.BOARD,
+      State: ns.State,
+    };
+  }
+
+  function formatMoney(amount) {
+    const num = Math.round(Number(amount) || 0);
+    return `$${num.toLocaleString('en-US')}`;
+  }
+
+  function escapeHtml(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function svgEl(tag, attrs) {
+    const el = document.createElementNS(SVG_NS, tag);
+    if (attrs) {
+      const keys = Object.keys(attrs);
+      for (let i = 0; i < keys.length; i++) {
+        const k = keys[i];
+        if (attrs[k] != null) {
+          el.setAttribute(k, String(attrs[k]));
+        }
+      }
+    }
+    return el;
+  }
+
+  function blendWithWhite(hex, ratio) {
+    const clean = String(hex || '#eef6e8').replace('#', '');
+    if (clean.length !== 6) return '#eef6e8';
+    const r = parseInt(clean.slice(0, 2), 16);
+    const g = parseInt(clean.slice(2, 4), 16);
+    const b = parseInt(clean.slice(4, 6), 16);
+    const nr = Math.round(r + (255 - r) * ratio);
+    const ng = Math.round(g + (255 - g) * ratio);
+    const nb = Math.round(b + (255 - b) * ratio);
+    return `rgb(${nr}, ${ng}, ${nb})`;
+  }
+
+  function buildEdgePathD(fromCoord, toCoord, edge) {
+    const x1 = fromCoord.x;
+    const y1 = fromCoord.y;
+    const x2 = toCoord.x;
+    const y2 = toCoord.y;
+
+    if (edge.kind === 'sea') {
+      const mx = (x1 + x2) / 2;
+      const my = (y1 + y2) / 2;
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const curveOffset = Math.min(48, Math.hypot(dx, dy) * 0.14);
+      return `M${x1},${y1} Q${mx - curveOffset * 0.25},${my - curveOffset} ${x2},${y2}`;
+    }
+
+    if (edge.kind === 'branch') {
+      const mx = (x1 + x2) / 2;
+      const my = (y1 + y2) / 2;
+      return `M${x1},${y1} Q${mx + 8},${my - 10} ${x2},${y2}`;
+    }
+
+    return `M${x1},${y1} L${x2},${y2}`;
+  }
+
+  function ensureSvgLayers(svg) {
+    let insetsLayer = svg.querySelector('.layer-insets');
+    if (insetsLayer) {
+      return {
+        insetsLayer,
+        countiesLayer: svg.querySelector('.layer-counties'),
+        routesLayer: svg.querySelector('.layer-routes'),
+        nodesLayer: svg.querySelector('.layer-nodes'),
+        tokensLayer: svg.querySelector('.layer-tokens'),
+      };
+    }
+
+    const { TAIWAN_PATHS } = getDeps();
+    if (TAIWAN_PATHS && TAIWAN_PATHS.viewBox) {
+      svg.setAttribute('viewBox', TAIWAN_PATHS.viewBox);
+    }
+
+    svg.innerHTML = '';
+    insetsLayer = svgEl('g', { class: 'layer-insets' });
+    const countiesLayer = svgEl('g', { class: 'layer-counties' });
+    const routesLayer = svgEl('g', { class: 'layer-routes' });
+    const nodesLayer = svgEl('g', { class: 'layer-nodes' });
+    const tokensLayer = svgEl('g', { class: 'layer-tokens' });
+
+    // Static offshore inset boxes
+    const insets = (TAIWAN_PATHS && TAIWAN_PATHS.insets) || [];
+    for (let i = 0; i < insets.length; i++) {
+      const box = insets[i];
+      insetsLayer.appendChild(
+        svgEl('rect', {
+          class: 'island-inset',
+          x: box.x,
+          y: box.y,
+          width: box.w,
+          height: box.h,
+          rx: 12,
+          ry: 12,
+        })
+      );
+      const label = svgEl('text', {
+        class: 'island-inset-label',
+        x: box.x + 12,
+        y: box.y + 20,
+      });
+      label.textContent = box.label;
+      insetsLayer.appendChild(label);
+    }
+
+    // Static county polygons (updated dynamically for fills/classes)
+    const counties = (TAIWAN_PATHS && TAIWAN_PATHS.counties) || {};
+    const countyIds = Object.keys(counties);
+    for (let i = 0; i < countyIds.length; i++) {
+      const cid = countyIds[i];
+      const county = counties[cid];
+      const path = svgEl('path', {
+        class: 'county-shape',
+        d: county.d,
+        'data-node-id': cid,
+      });
+      const title = svgEl('title');
+      title.textContent = county.name;
+      path.appendChild(title);
+      countiesLayer.appendChild(path);
+    }
+
+    svg.appendChild(insetsLayer);
+    svg.appendChild(countiesLayer);
+    svg.appendChild(routesLayer);
+    svg.appendChild(nodesLayer);
+    svg.appendChild(tokensLayer);
+
+    return {
+      insetsLayer,
+      countiesLayer,
+      routesLayer,
+      nodesLayer,
+      tokensLayer,
+    };
+  }
+
+  let mapNodeClickHandler = null;
+
+  function renderMap(state, options) {
+    const svg = document.getElementById('map-svg');
+    if (!svg) return;
+
+    const { TAIWAN_PATHS, BOARD, State } = getDeps();
+    if (!TAIWAN_PATHS || !BOARD || !State) return;
+
+    const opts = options || {};
+    if (typeof opts.onNodeClick === 'function') {
+      mapNodeClickHandler = opts.onNodeClick;
+    }
+
+    const { countiesLayer, routesLayer, nodesLayer, tokensLayer } =
+      ensureSvgLayers(svg);
+
+    if (!svg.dataset.clickBound) {
+      svg.addEventListener('click', (evt) => {
+        const target = evt.target.closest('[data-node-id]');
+        if (!target || typeof mapNodeClickHandler !== 'function') return;
+        const nodeId = target.getAttribute('data-node-id');
+        if (nodeId) mapNodeClickHandler(nodeId);
+      });
+      svg.dataset.clickBound = 'true';
+    }
+
+    const activePlayer =
+      state && state.players ? state.players[state.activePlayerIndex] : null;
+    const playerById = {};
+    if (state && state.players) {
+      for (let i = 0; i < state.players.length; i++) {
+        playerById[state.players[i].id] = state.players[i];
+      }
+    }
+
+    const highlightSet = new Set(opts.highlightEdges || []);
+
+    // 1. Update county fills & classes
+    const countyPaths = countiesLayer.querySelectorAll('.county-shape');
+    for (let i = 0; i < countyPaths.length; i++) {
+      const path = countyPaths[i];
+      const cid = path.getAttribute('data-node-id');
+      const node = BOARD.NODES[cid];
+      const prop = state && state.properties ? state.properties[cid] : null;
+      const region = node && node.region ? BOARD.REGIONS[node.region] : null;
+      const owner = prop && prop.ownerId ? playerById[prop.ownerId] : null;
+      const isMonopoly =
+        owner && node && node.region
+          ? State.hasRegionMonopoly(state, owner.id, node.region)
+          : false;
+
+      if (owner) {
+        path.style.fill = blendWithWhite(owner.color, 0.52);
+        path.style.stroke = isMonopoly ? '#d97706' : owner.color;
+      } else if (region) {
+        path.style.fill = blendWithWhite(region.color, 0.78);
+        path.style.stroke = '';
+      } else {
+        path.style.fill = '#eef6e8';
+        path.style.stroke = '';
+      }
+
+      path.classList.toggle('is-owned', Boolean(owner));
+      path.classList.toggle('is-monopoly', Boolean(isMonopoly));
+      path.classList.toggle(
+        'is-active-node',
+        Boolean(activePlayer && activePlayer.nodeId === cid)
+      );
+    }
+
+    // 2. Render routes (deduplicated undirected edges)
+    routesLayer.innerHTML = '';
+    const coords = TAIWAN_PATHS.nodeCoords || {};
+    const seenPairs = new Set();
+    const edgeFromIds = Object.keys(BOARD.EDGES);
+    for (let i = 0; i < edgeFromIds.length; i++) {
+      const fromId = edgeFromIds[i];
+      const edges = BOARD.EDGES[fromId] || [];
+      for (let j = 0; j < edges.length; j++) {
+        const edge = edges[j];
+        const toId = edge.to;
+        const fromCoord = coords[fromId];
+        const toCoord = coords[toId];
+        if (!fromCoord || !toCoord) continue;
+
+        const pairKey = [fromId, toId].sort().join('--');
+        const dirKey = `${fromId}->${toId}`;
+        const revDirKey = `${toId}->${fromId}`;
+        const isHighlighted =
+          highlightSet.has(dirKey) || highlightSet.has(revDirKey);
+
+        if (seenPairs.has(pairKey) && !isHighlighted) continue;
+        seenPairs.add(pairKey);
+
+        const kindClass =
+          edge.kind === 'sea'
+            ? 'route-sea'
+            : edge.kind === 'branch'
+              ? 'route-branch'
+              : 'route-main';
+        const line = svgEl('path', {
+          class: `route-line ${kindClass}${isHighlighted ? ' is-highlighted' : ''}`,
+          d: buildEdgePathD(fromCoord, toCoord, edge),
+        });
+        routesLayer.appendChild(line);
+      }
+    }
+
+    // 3. Render nodes, labels, prices, level badges, monopoly crowns
+    nodesLayer.innerHTML = '';
+    const nodeIds = Object.keys(BOARD.NODES);
+    for (let i = 0; i < nodeIds.length; i++) {
+      const nodeId = nodeIds[i];
+      const node = BOARD.NODES[nodeId];
+      const pos = coords[nodeId];
+      if (!node || !pos) continue;
+
+      const offset = LABEL_OFFSETS[nodeId] || { dx: 0, dy: 18 };
+      const group = svgEl('g', { 'data-node-id': nodeId });
+
+      if (node.type === 'property') {
+        const prop = state && state.properties ? state.properties[nodeId] : null;
+        const owner = prop && prop.ownerId ? playerById[prop.ownerId] : null;
+        const region = BOARD.REGIONS[node.region];
+        const fill = owner ? owner.color : region ? region.color : '#0d7c92';
+        const isCompact =
+          nodeId === 'hsinchu_city' ||
+          nodeId === 'hsinchu_county' ||
+          nodeId === 'chiayi_city' ||
+          nodeId === 'chiayi_county' ||
+          nodeId === 'taipei' ||
+          nodeId === 'keelung';
+        const pinRadius = isCompact ? 7 : 8.5;
+
+        const pin = svgEl('circle', {
+          class: 'node-pin',
+          cx: pos.x,
+          cy: pos.y,
+          r: pinRadius,
+          fill,
+        });
+        const title = svgEl('title');
+        title.textContent = owner
+          ? `${node.name}（${owner.name} • Lv.${prop.level}）`
+          : `${node.name}（${formatMoney(node.price)}）`;
+        pin.appendChild(title);
+        group.appendChild(pin);
+
+        // Monopoly crown
+        if (owner && State.hasRegionMonopoly(state, owner.id, node.region)) {
+          const crown = svgEl('text', {
+            class: 'monopoly-crown',
+            x: pos.x,
+            y: pos.y - pinRadius - 8,
+          });
+          crown.textContent = '👑';
+          group.appendChild(crown);
+        }
+
+        // Level badge inside/above pin
+        if (owner && prop.level > 0) {
+          const lvText = svgEl('text', {
+            class: 'level-badge',
+            x: pos.x,
+            y: pos.y + (offset.dy < 0 ? 15 : -13),
+          });
+          lvText.textContent = `Lv.${prop.level}`;
+          group.appendChild(lvText);
+        }
+
+        // Label
+        const label = svgEl('text', {
+          class: 'node-label',
+          x: pos.x + offset.dx,
+          y: pos.y + offset.dy,
+        });
+        label.textContent = node.name.replace(/(縣|市)$/, '');
+        if (
+          nodeId === 'hsinchu_county' ||
+          nodeId === 'hsinchu_city' ||
+          nodeId === 'chiayi_county' ||
+          nodeId === 'chiayi_city'
+        ) {
+          label.textContent = node.name;
+        }
+        group.appendChild(label);
+
+        if (!owner) {
+          const price = svgEl('text', {
+            class: 'node-price',
+            x: pos.x + offset.dx,
+            y: pos.y + offset.dy + 11,
+          });
+          price.textContent = formatMoney(node.price);
+          group.appendChild(price);
+        }
+      } else {
+        const style = SPECIAL_STYLE[node.type] || {
+          fill: '#0d7c92',
+          text: '•',
+          label: node.name,
+        };
+        const pin = svgEl('circle', {
+          class: 'node-pin node-pin-special',
+          cx: pos.x,
+          cy: pos.y,
+          r: 10,
+          fill: style.fill,
+        });
+        const title = svgEl('title');
+        title.textContent = node.name;
+        pin.appendChild(title);
+        group.appendChild(pin);
+
+        const iconText = svgEl('text', {
+          x: pos.x,
+          y: pos.y + 3.5,
+          fill: '#ffffff',
+          'font-size': '10',
+          'font-weight': '800',
+          'text-anchor': 'middle',
+          'pointer-events': 'none',
+        });
+        iconText.textContent = style.text;
+        group.appendChild(iconText);
+
+        const label = svgEl('text', {
+          class: 'node-label',
+          x: pos.x + offset.dx,
+          y: pos.y + offset.dy,
+          'font-size': '10',
+        });
+        label.textContent = style.label;
+        group.appendChild(label);
+      }
+
+      nodesLayer.appendChild(group);
+    }
+
+    // 4. Render / update player tokens with auto-stagger offsets
+    const alivePlayers = (state && state.players ? state.players : []).filter(
+      (p) => !p.bankrupt
+    );
+    const byNode = {};
+    for (let i = 0; i < alivePlayers.length; i++) {
+      const p = alivePlayers[i];
+      byNode[p.nodeId] = byNode[p.nodeId] || [];
+      byNode[p.nodeId].push(p);
+    }
+
+    const activeTokenIds = new Set();
+    const occupiedNodeIds = Object.keys(byNode);
+    for (let i = 0; i < occupiedNodeIds.length; i++) {
+      const nid = occupiedNodeIds[i];
+      const base = coords[nid];
+      if (!base) continue;
+      const group = byNode[nid];
+      const n = group.length;
+
+      for (let j = 0; j < n; j++) {
+        const p = group[j];
+        activeTokenIds.add(p.id);
+        let ox = 0;
+        let oy = 0;
+        if (n === 2) {
+          ox = j === 0 ? -12 : 12;
+          oy = -4;
+        } else if (n === 3) {
+          const angle = -Math.PI / 2 + (j * 2 * Math.PI) / 3;
+          ox = Math.cos(angle) * 14;
+          oy = Math.sin(angle) * 14;
+        } else if (n >= 4) {
+          ox = j % 2 === 0 ? -12 : 12;
+          oy = j < 2 ? -12 : 12;
+        }
+
+        const tx = base.x + ox;
+        const ty = base.y + oy;
+
+        let tokenEl = tokensLayer.querySelector(
+          `[data-player-id="${p.id}"]`
+        );
+        if (!tokenEl) {
+          tokenEl = svgEl('g', {
+            class: 'player-token',
+            'data-player-id': p.id,
+          });
+          const inner = svgEl('g', {
+            class: 'player-token-inner',
+          });
+          const ring = svgEl('circle', {
+            cx: 0,
+            cy: 0,
+            r: 13,
+            fill: p.color,
+            stroke: '#ffffff',
+            'stroke-width': 2.5,
+          });
+          const emoji = svgEl('text', {
+            x: 0,
+            y: 5,
+            'font-size': '14',
+            'text-anchor': 'middle',
+            'pointer-events': 'none',
+          });
+          emoji.textContent = p.token;
+          inner.appendChild(ring);
+          inner.appendChild(emoji);
+          tokenEl.appendChild(inner);
+          tokensLayer.appendChild(tokenEl);
+        } else {
+          const ring = tokenEl.querySelector('circle');
+          if (ring) ring.setAttribute('fill', p.color);
+          const emoji = tokenEl.querySelector('text');
+          if (emoji) emoji.textContent = p.token;
+        }
+
+        tokenEl.setAttribute('data-node-id', p.nodeId);
+        tokenEl.setAttribute('transform', `translate(${tx}, ${ty})`);
+        tokenEl.classList.toggle(
+          'is-active',
+          Boolean(activePlayer && activePlayer.id === p.id)
+        );
+        tokenEl.classList.toggle(
+          'is-moving',
+          Boolean(opts.movingPlayerId && opts.movingPlayerId === p.id)
+        );
+      }
+    }
+
+    // Remove tokens for bankrupt players
+    const existingTokens = tokensLayer.querySelectorAll('.player-token');
+    for (let i = 0; i < existingTokens.length; i++) {
+      const pid = existingTokens[i].getAttribute('data-player-id');
+      if (!activeTokenIds.has(pid)) {
+        existingTokens[i].remove();
+      }
+    }
+  }
+
+  function renderSetupRows(count) {
+    const list = document.getElementById('setup-players-list');
+    if (!list) return;
+
+    const existing = list.querySelectorAll('.setup-player-row');
+    const saved = [];
+    for (let i = 0; i < existing.length; i++) {
+      const row = existing[i];
+      const nameInput = row.querySelector('input[type="text"]');
+      const colorInput = row.querySelector('input[type="color"]');
+      const tokenSelect = row.querySelector('select');
+      saved.push({
+        name: nameInput ? nameInput.value : DEFAULT_PLAYERS[i].name,
+        color: colorInput ? colorInput.value : DEFAULT_PLAYERS[i].color,
+        token: tokenSelect ? tokenSelect.value : DEFAULT_PLAYERS[i].token,
+      });
+    }
+
+    list.innerHTML = '';
+    for (let i = 0; i < count; i++) {
+      const preset = saved[i] || DEFAULT_PLAYERS[i];
+      const row = document.createElement('div');
+      row.className = 'setup-player-row';
+
+      const optionsHtml = TOKEN_OPTIONS.map(
+        (tk) =>
+          `<option value="${tk}"${tk === preset.token ? ' selected' : ''}>${tk}</option>`
+      ).join('');
+
+      row.innerHTML = `
+        <span style="font-weight:800;color:#0b4f6c;min-width:26px;">P${i + 1}</span>
+        <input type="text" maxlength="12" value="${escapeHtml(preset.name)}" aria-label="玩家 ${i + 1} 名稱" placeholder="玩家 ${i + 1}" />
+        <input type="color" value="${escapeHtml(preset.color)}" aria-label="玩家 ${i + 1} 代表色" />
+        <select aria-label="玩家 ${i + 1} 棋子">${optionsHtml}</select>
+      `;
+      list.appendChild(row);
+    }
+  }
+
+  function readSetupConfigs() {
+    const list = document.getElementById('setup-players-list');
+    if (!list) return DEFAULT_PLAYERS.slice(0, 2);
+
+    const rows = list.querySelectorAll('.setup-player-row');
+    const configs = [];
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      const nameInput = row.querySelector('input[type="text"]');
+      const colorInput = row.querySelector('input[type="color"]');
+      const tokenSelect = row.querySelector('select');
+      const rawName = nameInput ? nameInput.value.trim() : '';
+      configs.push({
+        id: `p${i + 1}`,
+        name: rawName || DEFAULT_PLAYERS[i].name,
+        color: colorInput ? colorInput.value : DEFAULT_PLAYERS[i].color,
+        token: tokenSelect ? tokenSelect.value : DEFAULT_PLAYERS[i].token,
+      });
+    }
+    return configs;
+  }
+
+  function showSetup() {
+    const setupModal = document.getElementById('setup-modal');
+    const gameApp = document.getElementById('game-app');
+    if (setupModal) {
+      setupModal.classList.remove('hidden');
+      setupModal.setAttribute('aria-hidden', 'false');
+    }
+    if (gameApp) {
+      gameApp.classList.add('hidden');
+      gameApp.setAttribute('aria-hidden', 'true');
+    }
+  }
+
+  function showGameApp() {
+    const setupModal = document.getElementById('setup-modal');
+    const gameApp = document.getElementById('game-app');
+    if (setupModal) {
+      setupModal.classList.add('hidden');
+      setupModal.setAttribute('aria-hidden', 'true');
+    }
+    if (gameApp) {
+      gameApp.classList.remove('hidden');
+      gameApp.setAttribute('aria-hidden', 'false');
+    }
+  }
+
+  function renderSidebar(state, callbacks, uiFlags) {
+    const { BOARD, State } = getDeps();
+    if (!BOARD || !State || !state) return;
+
+    const cb = callbacks || {};
+    const flags = uiFlags || {};
+    const activePlayer = state.players[state.activePlayerIndex];
+    const currentNode = activePlayer ? BOARD.NODES[activePlayer.nodeId] : null;
+
+    // 1. Turn panel
+    const turnPanel = document.getElementById('turn-panel');
+    if (turnPanel && activePlayer) {
+      const dice = state.lastDice || { die1: '?', die2: '?', total: null };
+      const rollingCls = flags.isRolling ? ' is-rolling' : '';
+      const totalHtml =
+        dice.total != null
+          ? `<span class="dice-total">合計 ${dice.total} 點</span>`
+          : `<span class="dice-total">第 ${state.turnNumber} 回合</span>`;
+
+      let primaryActionHtml = '';
+      if (state.phase === 'READY' && activePlayer.inJail) {
+        const canBail = activePlayer.cash >= State.CONFIG.bailCost;
+        primaryActionHtml = `
+          <button type="button" class="btn btn-primary" data-action="pay-bail"${canBail ? '' : ' disabled'}>
+            付 ${formatMoney(State.CONFIG.bailCost)} 保釋並擲骰
+          </button>
+          <button type="button" class="btn btn-secondary" data-action="skip-jail">
+            留置一回合（免費）
+          </button>
+        `;
+      } else if (state.phase === 'READY') {
+        primaryActionHtml = `
+          <button type="button" class="btn btn-primary btn-lg" data-action="roll"${flags.isBusy ? ' disabled' : ''}>
+            🎲 擲骰子
+          </button>
+        `;
+      } else if (state.phase === 'MOVING') {
+        primaryActionHtml = `
+          <button type="button" class="btn btn-primary btn-lg" disabled>
+            移動中…（剩 ${state.stepsRemaining} 步）
+          </button>
+        `;
+      } else if (state.phase === 'WAITING_CHOICE') {
+        primaryActionHtml = `
+          <button type="button" class="btn btn-primary" data-action="open-choice">
+            選擇前進路線
+          </button>
+        `;
+      } else if (state.phase === 'DEBT') {
+        primaryActionHtml = `
+          <button type="button" class="btn btn-danger" data-action="open-debt">
+            處理待清償債務
+          </button>
+        `;
+      } else if (state.phase === 'ACTION') {
+        primaryActionHtml = `
+          <button type="button" class="btn btn-primary btn-lg" data-action="end-turn">
+            結束回合 ▸
+          </button>
+        `;
+      } else if (state.phase === 'GAME_OVER') {
+        primaryActionHtml = `
+          <button type="button" class="btn btn-primary btn-lg" data-action="restart">
+            再玩一局
+          </button>
+        `;
+      }
+
+      const locName = currentNode ? currentNode.name : '未知';
+      turnPanel.innerHTML = `
+        <div class="active-player-badge" style="border-left-color:${escapeHtml(activePlayer.color)}">
+          <span class="active-player-token" aria-hidden="true">${escapeHtml(activePlayer.token)}</span>
+          <div class="active-player-meta">
+            <span class="active-player-name">${escapeHtml(activePlayer.name)}</span>
+            <span class="active-player-sub">目前位置：${escapeHtml(locName)} • 現金 ${formatMoney(activePlayer.cash)}</span>
+          </div>
+        </div>
+        <div class="dice-stage">
+          <span class="die-face${rollingCls}">${dice.die1}</span>
+          <span class="die-face${rollingCls}">${dice.die2}</span>
+          ${totalHtml}
+        </div>
+        <div class="turn-actions">
+          ${primaryActionHtml}
+          <div class="turn-actions-row">
+            <button type="button" class="btn btn-secondary" data-action="view-properties">我的土地清單</button>
+            <button type="button" class="btn btn-secondary" data-action="restart">重新開始</button>
+          </div>
+        </div>
+      `;
+
+      const bind = (selector, fn) => {
+        const btn = turnPanel.querySelector(selector);
+        if (btn && typeof fn === 'function') {
+          btn.addEventListener('click', fn);
+        }
+      };
+      bind('[data-action="roll"]', cb.onRoll);
+      bind('[data-action="pay-bail"]', cb.onPayBail);
+      bind('[data-action="skip-jail"]', cb.onSkipJail);
+      bind('[data-action="end-turn"]', cb.onEndTurn);
+      bind('[data-action="open-choice"]', cb.onOpenChoice);
+      bind('[data-action="open-debt"]', cb.onOpenDebt);
+      bind('[data-action="view-properties"]', cb.onViewProperties);
+      bind('[data-action="restart"]', cb.onRestart);
+    }
+
+    // 2. Players list
+    const playersList = document.getElementById('players-list');
+    if (playersList) {
+      const propIds = Object.keys(state.properties);
+      playersList.innerHTML = state.players
+        .map((p) => {
+          const ownedCount = propIds.filter(
+            (id) => state.properties[id].ownerId === p.id
+          ).length;
+          const netWorth = State.calcPlayerNetWorth(state, p.id);
+          const isActive = activePlayer && activePlayer.id === p.id;
+          const pills = [];
+          if (p.bankrupt) pills.push('<span class="player-status-pill">破產</span>');
+          if (!p.bankrupt && p.inJail)
+            pills.push('<span class="player-status-pill jail">留置中</span>');
+
+          return `
+            <div class="player-card${isActive ? ' is-active' : ''}${p.bankrupt ? ' is-bankrupt' : ''}">
+              <div class="player-card-swatch" style="background:${escapeHtml(p.color)}">${escapeHtml(p.token)}</div>
+              <div class="player-card-info">
+                <div class="player-card-name">
+                  <span>${escapeHtml(p.name)}</span>
+                  ${pills.join('')}
+                </div>
+                <div class="player-card-stats">地產 ${ownedCount} 處 • 總資產 ${formatMoney(netWorth)}</div>
+              </div>
+              <div class="player-card-cash">${formatMoney(p.cash)}</div>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    // 3. Event log (newest first)
+    const eventLog = document.getElementById('event-log');
+    if (eventLog) {
+      const entries = (state.log || []).slice(-40).reverse();
+      if (entries.length === 0) {
+        eventLog.innerHTML = '<li>環島之旅即將展開，請擲骰出發！</li>';
+      } else {
+        eventLog.innerHTML = entries
+          .map((line) => `<li>${escapeHtml(line)}</li>`)
+          .join('');
+      }
+    }
+  }
+
+  let modalDismissCleanup = null;
+
+  function openModal(titleId, innerHtml, options) {
+    const modal = document.getElementById('action-modal');
+    const app = document.getElementById('game-app');
+    if (!modal) return;
+    if (modalDismissCleanup) {
+      modalDismissCleanup();
+      modalDismissCleanup = null;
+    }
+    modal.innerHTML = `<div class="modal-card">${innerHtml}</div>`;
+    modal.setAttribute('aria-labelledby', titleId);
+    modal.setAttribute('aria-hidden', 'false');
+    modal.classList.remove('hidden');
+    if (app) app.setAttribute('inert', '');
+
+    if (options && options.dismissible) {
+      const handleKeyDown = (e) => {
+        if (e.key === 'Escape') {
+          closeModal();
+          if (typeof options.onDismiss === 'function') options.onDismiss();
+        }
+      };
+      const handleBackdrop = (e) => {
+        if (e.target === modal) {
+          closeModal();
+          if (typeof options.onDismiss === 'function') options.onDismiss();
+        }
+      };
+      document.addEventListener('keydown', handleKeyDown);
+      modal.addEventListener('click', handleBackdrop);
+      modalDismissCleanup = () => {
+        document.removeEventListener('keydown', handleKeyDown);
+        modal.removeEventListener('click', handleBackdrop);
+      };
+    }
+
+    const firstBtn = modal.querySelector('button:not(:disabled)');
+    if (firstBtn && typeof firstBtn.focus === 'function') {
+      firstBtn.focus();
+    }
+  }
+
+  function closeModal() {
+    const modal = document.getElementById('action-modal');
+    const app = document.getElementById('game-app');
+    if (modalDismissCleanup) {
+      modalDismissCleanup();
+      modalDismissCleanup = null;
+    }
+    if (!modal) return;
+    modal.classList.add('hidden');
+    modal.setAttribute('aria-hidden', 'true');
+    modal.removeAttribute('aria-labelledby');
+    modal.innerHTML = '';
+    if (app) app.removeAttribute('inert');
+  }
+
+  function isModalOpen() {
+    const modal = document.getElementById('action-modal');
+    return Boolean(modal && !modal.classList.contains('hidden'));
+  }
+
+  function showJunctionModal(state, options, onChoose) {
+    const { BOARD } = getDeps();
+    const player = state.players[state.activePlayerIndex];
+    const currentNode = BOARD.NODES[player.nodeId];
+    const titleId = 'modal-title-junction';
+
+    const kindLabel = (kind) => {
+      if (kind === 'sea') return '船/機航線';
+      if (kind === 'branch') return '中橫支線';
+      return '環島主線';
+    };
+
+    const buttonsHtml = options
+      .map((opt) => {
+        const fareText =
+          opt.cost > 0 ? `票價 ${formatMoney(opt.cost)}` : '免費';
+        const note = opt.affordable ? '' : '（現金不足）';
+        return `
+          <button
+            type="button"
+            class="btn ${opt.affordable ? 'btn-primary' : 'btn-secondary'}"
+            data-choice="${escapeHtml(opt.to)}"
+            ${opt.affordable ? '' : 'disabled'}
+            style="width:100%;justify-content:space-between;"
+          >
+            <span>${escapeHtml(opt.label)}${note}</span>
+            <span style="font-size:0.82rem;opacity:0.9;">${kindLabel(opt.kind)} • ${fareText}</span>
+          </button>
+        `;
+      })
+      .join('');
+
+    openModal(
+      titleId,
+      `
+        <h2 id="${titleId}" class="modal-title">岔路選擇：${escapeHtml(currentNode.name)}</h2>
+        <p class="modal-desc">${escapeHtml(player.name)} 目前剩餘 <strong>${state.stepsRemaining}</strong> 步，請選擇接下來的路線：</p>
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          ${buttonsHtml}
+        </div>
+      `
+    );
+
+    const modal = document.getElementById('action-modal');
+    const btns = modal.querySelectorAll('[data-choice]');
+    for (let i = 0; i < btns.length; i++) {
+      btns[i].addEventListener('click', () => {
+        const targetId = btns[i].getAttribute('data-choice');
+        closeModal();
+        if (typeof onChoose === 'function') onChoose(targetId);
+      });
+    }
+  }
+
+  function showBuyModal(state, node, canAfford, onBuy, onSkip) {
+    const { BOARD } = getDeps();
+    const region = BOARD.REGIONS[node.region];
+    const player = state.players[state.activePlayerIndex];
+    const titleId = 'modal-title-buy';
+
+    const rentsHtml = node.rents
+      .map(
+        (r, idx) =>
+          `<tr><td>Lv.${idx} ${BOARD.LEVEL_LABELS[idx]}</td><td>${formatMoney(r)}</td></tr>`
+      )
+      .join('');
+
+    openModal(
+      titleId,
+      `
+        <h2 id="${titleId}" class="modal-title">購買土地：${escapeHtml(node.name)}</h2>
+        <p class="modal-desc">
+          區域：<strong style="color:${escapeHtml(region.color)}">${escapeHtml(region.name)}</strong><br />
+          售價：<strong>${formatMoney(node.price)}</strong> • 升級費：${formatMoney(node.upgradeCost)}／級<br />
+          目前現金：<strong>${formatMoney(player.cash)}</strong>
+        </p>
+        <table class="property-list-table">
+          <thead><tr><th>等級</th><th>過路費（未獨佔）</th></tr></thead>
+          <tbody>${rentsHtml}</tbody>
+        </table>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" data-action="skip">先不購買</button>
+          <button type="button" class="btn btn-primary" data-action="buy"${canAfford ? '' : ' disabled'}>
+            ${canAfford ? `購買（${formatMoney(node.price)}）` : '現金不足'}
+          </button>
+        </div>
+      `
+    );
+
+    const modal = document.getElementById('action-modal');
+    modal.querySelector('[data-action="buy"]').addEventListener('click', () => {
+      closeModal();
+      if (typeof onBuy === 'function') onBuy();
+    });
+    modal.querySelector('[data-action="skip"]').addEventListener('click', () => {
+      closeModal();
+      if (typeof onSkip === 'function') onSkip();
+    });
+  }
+
+  function showUpgradeModal(state, node, prop, canUpgrade, onUpgrade, onSkip) {
+    const { BOARD, State } = getDeps();
+    const player = state.players[state.activePlayerIndex];
+    const isMax = prop.level >= State.CONFIG.maxLevel;
+    const isMonopoly = State.hasRegionMonopoly(state, player.id, node.region);
+    const mult = isMonopoly ? State.CONFIG.monopolyMultiplier : 1;
+    const curRent = Math.round(node.rents[prop.level] * mult);
+    const nextRent = isMax
+      ? curRent
+      : Math.round(node.rents[prop.level + 1] * mult);
+    const titleId = 'modal-title-upgrade';
+
+    openModal(
+      titleId,
+      `
+        <h2 id="${titleId}" class="modal-title">升級地產：${escapeHtml(node.name)}</h2>
+        <p class="modal-desc">
+          目前等級：<strong>Lv.${prop.level} ${BOARD.LEVEL_LABELS[prop.level]}</strong>（過路費 ${formatMoney(curRent)}${isMonopoly ? '，含獨佔 1.5x' : ''}）<br />
+          ${
+            isMax
+              ? '此地產已達最高等級（地標）！'
+              : `升級至：<strong>Lv.${prop.level + 1} ${BOARD.LEVEL_LABELS[prop.level + 1]}</strong>（過路費提升為 ${formatMoney(nextRent)}）<br />升級費用：<strong>${formatMoney(node.upgradeCost)}</strong> • 目前現金：${formatMoney(player.cash)}`
+          }
+        </p>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" data-action="skip">維持現狀</button>
+          ${
+            isMax
+              ? ''
+              : `<button type="button" class="btn btn-primary" data-action="upgrade"${canUpgrade ? '' : ' disabled'}>${canUpgrade ? `升級（${formatMoney(node.upgradeCost)}）` : '現金不足'}</button>`
+          }
+        </div>
+      `
+    );
+
+    const modal = document.getElementById('action-modal');
+    const upBtn = modal.querySelector('[data-action="upgrade"]');
+    if (upBtn) {
+      upBtn.addEventListener('click', () => {
+        closeModal();
+        if (typeof onUpgrade === 'function') onUpgrade();
+      });
+    }
+    modal.querySelector('[data-action="skip"]').addEventListener('click', () => {
+      closeModal();
+      if (typeof onSkip === 'function') onSkip();
+    });
+  }
+
+  function showCardModal(deckName, card, onConfirm) {
+    const isFate = deckName === 'fate';
+    const deckLabel = isFate ? '命運' : '機會';
+    const titleId = 'modal-title-card';
+
+    openModal(
+      titleId,
+      `
+        <h2 id="${titleId}" class="modal-title">${deckLabel}事件</h2>
+        <div class="card-flip${isFate ? ' is-fate' : ''}">
+          <div style="font-weight:900;font-size:1.1rem;margin-bottom:6px;">${escapeHtml(card.title)}</div>
+          <div style="font-size:0.95rem;line-height:1.55;">${escapeHtml(card.text)}</div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-primary" data-action="confirm">確認並繼續</button>
+        </div>
+      `
+    );
+
+    const modal = document.getElementById('action-modal');
+    modal
+      .querySelector('[data-action="confirm"]')
+      .addEventListener('click', () => {
+        closeModal();
+        if (typeof onConfirm === 'function') onConfirm();
+      });
+  }
+
+  function showInfoModal(title, desc, btnText, onConfirm) {
+    const titleId = 'modal-title-info';
+    openModal(
+      titleId,
+      `
+        <h2 id="${titleId}" class="modal-title">${escapeHtml(title)}</h2>
+        <p class="modal-desc">${escapeHtml(desc)}</p>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-primary" data-action="ok">${escapeHtml(btnText || '確認')}</button>
+        </div>
+      `
+    );
+
+    const modal = document.getElementById('action-modal');
+    modal.querySelector('[data-action="ok"]').addEventListener('click', () => {
+      closeModal();
+      if (typeof onConfirm === 'function') onConfirm();
+    });
+  }
+
+  function showDebtModal(state, pendingDebt, onSell, onBankrupt) {
+    const { BOARD, State } = getDeps();
+    const player = state.players.find((p) => p.id === pendingDebt.playerId);
+    if (!player) return;
+
+    const creditor = pendingDebt.creditorId
+      ? state.players.find((p) => p.id === pendingDebt.creditorId)
+      : null;
+    let creditorLabel = '銀行／政府';
+    if (creditor) {
+      creditorLabel = creditor.name;
+    } else if (
+      Array.isArray(pendingDebt.recipients) &&
+      pendingDebt.recipients.length > 0
+    ) {
+      const names = pendingDebt.recipients
+        .map((r) => {
+          const rec = state.players.find((p) => p.id === r.playerId);
+          return rec ? `${rec.name} (${formatMoney(r.amount)})` : null;
+        })
+        .filter(Boolean);
+      if (names.length > 0) {
+        creditorLabel = names.join('、');
+      }
+    }
+    const shortfall = Math.max(0, pendingDebt.amount - player.cash);
+
+    const ownedIds = Object.keys(state.properties).filter(
+      (id) => state.properties[id].ownerId === player.id
+    );
+
+    const rowsHtml = ownedIds.length
+      ? ownedIds
+          .map((id) => {
+            const node = BOARD.NODES[id];
+            const prop = state.properties[id];
+            const sellValue = State.calcSellValue(id, prop.level);
+            return `
+              <tr>
+                <td>${escapeHtml(node.name)}</td>
+                <td>Lv.${prop.level} ${BOARD.LEVEL_LABELS[prop.level]}</td>
+                <td>${formatMoney(sellValue)}</td>
+                <td style="text-align:right;">
+                  <button type="button" class="btn btn-secondary" style="padding:5px 10px;font-size:0.82rem;" data-sell="${escapeHtml(id)}">出售</button>
+                </td>
+              </tr>
+            `;
+          })
+          .join('')
+      : '<tr><td colspan="4" style="text-align:center;color:#64748b;">名下已無可出售的土地。</td></tr>';
+
+    const titleId = 'modal-title-debt';
+    openModal(
+      titleId,
+      `
+        <h2 id="${titleId}" class="modal-title" style="color:#c93b3b;">現金不足：待清償債務</h2>
+        <p class="modal-desc">
+          <strong>${escapeHtml(player.name)}</strong> 需支付 <strong>${formatMoney(pendingDebt.amount)}</strong> 給 <strong>${escapeHtml(creditorLabel)}</strong>。<br />
+          目前現金：${formatMoney(player.cash)} • 尚缺：<strong style="color:#c93b3b;">${formatMoney(shortfall)}</strong><br />
+          請出售土地籌措現金（回收價為總投資 70%），或宣告破產。
+        </p>
+        <table class="property-list-table">
+          <thead><tr><th>縣市</th><th>等級</th><th>出售價</th><th></th></tr></thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-danger" data-action="bankrupt">宣告破產</button>
+        </div>
+      `
+    );
+
+    const modal = document.getElementById('action-modal');
+    const sellBtns = modal.querySelectorAll('[data-sell]');
+    for (let i = 0; i < sellBtns.length; i++) {
+      sellBtns[i].addEventListener('click', () => {
+        const nodeId = sellBtns[i].getAttribute('data-sell');
+        if (typeof onSell === 'function') onSell(nodeId);
+      });
+    }
+    modal
+      .querySelector('[data-action="bankrupt"]')
+      .addEventListener('click', () => {
+        if (typeof onBankrupt === 'function') onBankrupt();
+      });
+  }
+
+  function showPropertyDrawer(state, player, onClose) {
+    const { BOARD, State } = getDeps();
+    const ownedIds = Object.keys(state.properties).filter(
+      (id) => state.properties[id].ownerId === player.id
+    );
+
+    const rowsHtml = ownedIds.length
+      ? ownedIds
+          .map((id) => {
+            const node = BOARD.NODES[id];
+            const region = BOARD.REGIONS[node.region];
+            const prop = state.properties[id];
+            const rent = State.calcRent(state, id);
+            const sellVal = State.calcSellValue(id, prop.level);
+            return `
+              <tr>
+                <td><strong>${escapeHtml(node.name)}</strong></td>
+                <td><span style="color:${escapeHtml(region.color)};font-weight:700;">${escapeHtml(region.name)}</span></td>
+                <td>Lv.${prop.level} ${BOARD.LEVEL_LABELS[prop.level]}</td>
+                <td>${formatMoney(rent)}</td>
+                <td>${formatMoney(sellVal)}</td>
+              </tr>
+            `;
+          })
+          .join('')
+      : '<tr><td colspan="5" style="text-align:center;color:#64748b;padding:16px 0;">尚未擁有任何縣市土地。</td></tr>';
+
+    const titleId = 'modal-title-props';
+    openModal(
+      titleId,
+      `
+        <h2 id="${titleId}" class="modal-title">${escapeHtml(player.token)} ${escapeHtml(player.name)} 的土地清單</h2>
+        <p class="modal-desc">共持有 <strong>${ownedIds.length}</strong> 處土地 • 現金 ${formatMoney(player.cash)} • 總資產 ${formatMoney(State.calcPlayerNetWorth(state, player.id))}</p>
+        <table class="property-list-table">
+          <thead><tr><th>縣市</th><th>區域</th><th>等級</th><th>過路費</th><th>出售價</th></tr></thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-primary" data-action="close">關閉</button>
+        </div>
+      `,
+      { dismissible: true, onDismiss: onClose }
+    );
+
+    const modal = document.getElementById('action-modal');
+    modal.querySelector('[data-action="close"]').addEventListener('click', () => {
+      closeModal();
+      if (typeof onClose === 'function') onClose();
+    });
+  }
+
+  function showNodeDetailModal(state, nodeId, onClose) {
+    const { BOARD, State } = getDeps();
+    const node = BOARD.NODES[nodeId];
+    if (!node) return;
+
+    const titleId = 'modal-title-node';
+    if (node.type !== 'property') {
+      openModal(
+        titleId,
+        `
+          <h2 id="${titleId}" class="modal-title">${escapeHtml(node.name)}</h2>
+          <p class="modal-desc">特殊功能格，踩到後將觸發對應事件。</p>
+          <div class="modal-actions">
+            <button type="button" class="btn btn-primary" data-action="close">關閉</button>
+          </div>
+        `,
+        { dismissible: true, onDismiss: onClose }
+      );
+    } else {
+      const region = BOARD.REGIONS[node.region];
+      const prop = state.properties[node.id];
+      const owner = prop && prop.ownerId
+        ? state.players.find((p) => p.id === prop.ownerId)
+        : null;
+      const monopoly = owner
+        ? State.hasRegionMonopoly(state, owner.id, node.region)
+        : false;
+      const curRent = owner ? State.calcRent(state, node.id) : 0;
+
+      const rentsHtml = node.rents
+        .map(
+          (r, idx) =>
+            `<tr${owner && prop.level === idx ? ' style="background:#e6f6fa;font-weight:700;"' : ''}><td>Lv.${idx} ${BOARD.LEVEL_LABELS[idx]}</td><td>${formatMoney(r)}</td></tr>`
+        )
+        .join('');
+
+      openModal(
+        titleId,
+        `
+          <h2 id="${titleId}" class="modal-title">${escapeHtml(node.name)}</h2>
+          <p class="modal-desc">
+            區域：<strong style="color:${escapeHtml(region.color)}">${escapeHtml(region.name)}</strong><br />
+            擁有者：<strong>${owner ? `${escapeHtml(owner.token)} ${escapeHtml(owner.name)}${monopoly ? '（獨佔 1.5x）' : ''}` : '尚未售出'}</strong><br />
+            地價：${formatMoney(node.price)} • 升級費：${formatMoney(node.upgradeCost)}／級${owner ? ` • 目前過路費：<strong>${formatMoney(curRent)}</strong>` : ''}
+          </p>
+          <table class="property-list-table">
+            <thead><tr><th>等級</th><th>基礎過路費</th></tr></thead>
+            <tbody>${rentsHtml}</tbody>
+          </table>
+          <div class="modal-actions">
+            <button type="button" class="btn btn-primary" data-action="close">關閉</button>
+          </div>
+        `,
+        { dismissible: true, onDismiss: onClose }
+      );
+    }
+
+    const modal = document.getElementById('action-modal');
+    modal.querySelector('[data-action="close"]').addEventListener('click', () => {
+      closeModal();
+      if (typeof onClose === 'function') onClose();
+    });
+  }
+
+  function showVictoryModal(state, onRestart) {
+    const { State } = getDeps();
+    const propIds = Object.keys(state.properties);
+    const ranked = state.players.slice().sort((a, b) => {
+      if (a.bankrupt !== b.bankrupt) return a.bankrupt ? 1 : -1;
+      return State.calcPlayerNetWorth(state, b.id) - State.calcPlayerNetWorth(state, a.id);
+    });
+
+    const medals = ['🏆', '🥈', '🥉', '4️⃣'];
+    const rowsHtml = ranked
+      .map((p, idx) => {
+        const ownedCount = propIds.filter(
+          (id) => state.properties[id].ownerId === p.id
+        ).length;
+        const net = State.calcPlayerNetWorth(state, p.id);
+        return `
+          <tr>
+            <td>${medals[idx] || idx + 1}</td>
+            <td><strong>${escapeHtml(p.token)} ${escapeHtml(p.name)}</strong>${p.bankrupt ? ' <span class="player-status-pill">破產</span>' : ''}</td>
+            <td>${ownedCount} 處</td>
+            <td>${formatMoney(p.cash)}</td>
+            <td><strong>${formatMoney(net)}</strong></td>
+          </tr>
+        `;
+      })
+      .join('');
+
+    const winner = ranked[0];
+    const titleId = 'modal-title-victory';
+    openModal(
+      titleId,
+      `
+        <h2 id="${titleId}" class="modal-title" style="text-align:center;">🎉 遊戲結束！${escapeHtml(winner.token)} ${escapeHtml(winner.name)} 獲勝！</h2>
+        <p class="modal-desc" style="text-align:center;">共歷時 <strong>${state.turnNumber}</strong> 回合，最終排名如下：</p>
+        <table class="property-list-table">
+          <thead><tr><th>名次</th><th>玩家</th><th>土地</th><th>現金</th><th>總資產</th></tr></thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+        <div class="modal-actions" style="justify-content:center;">
+          <button type="button" class="btn btn-primary btn-lg" data-action="restart">再玩一局</button>
+        </div>
+      `
+    );
+
+    const modal = document.getElementById('action-modal');
+    modal
+      .querySelector('[data-action="restart"]')
+      .addEventListener('click', () => {
+        closeModal();
+        if (typeof onRestart === 'function') onRestart();
+      });
+  }
+
+  function showToast(message, kind) {
+    const layer = document.getElementById('toast-layer');
+    if (!layer) return;
+
+    const toast = document.createElement('div');
+    toast.className = `toast${kind === 'gain' ? ' is-gain' : kind === 'loss' ? ' is-loss' : ''}`;
+    toast.textContent = message;
+    layer.appendChild(toast);
+
+    setTimeout(() => {
+      toast.remove();
+    }, 2600);
+  }
+
+  const UI = {
+    formatMoney,
+    renderSetupRows,
+    readSetupConfigs,
+    showSetup,
+    showGameApp,
+    renderMap,
+    renderSidebar,
+    openModal,
+    closeModal,
+    isModalOpen,
+    showJunctionModal,
+    showBuyModal,
+    showUpgradeModal,
+    showCardModal,
+    showInfoModal,
+    showDebtModal,
+    showPropertyDrawer,
+    showNodeDetailModal,
+    showVictoryModal,
+    showToast,
+  };
+
+  if (hasWindow) {
+    window.TaiwanMonopoly = window.TaiwanMonopoly || {};
+    window.TaiwanMonopoly.UI = UI;
+  }
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = UI;
+  }
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+  <script>
+/* === js/main.js === */
+(function () {
+  'use strict';
+
+  const STEP_MS = 220;
+  const ROLL_ANIM_MS = 420;
+
+  let state = null;
+  let stepTimer = null;
+  let rollTimer = null;
+  let isRolling = false;
+  let pendingJunctionOptions = null;
+
+  function getNS() {
+    return window.TaiwanMonopoly || {};
+  }
+
+  function clearTimers() {
+    if (stepTimer) {
+      clearTimeout(stepTimer);
+      stepTimer = null;
+    }
+    if (rollTimer) {
+      clearTimeout(rollTimer);
+      rollTimer = null;
+    }
+    isRolling = false;
+  }
+
+  function getActivePlayer() {
+    if (!state) return null;
+    return state.players[state.activePlayerIndex] || null;
+  }
+
+  function addLog(message) {
+    if (!state) return;
+    state.log.push(message);
+  }
+
+  function getSidebarCallbacks() {
+    return {
+      onRoll: handleRoll,
+      onPayBail: handlePayBail,
+      onSkipJail: handleSkipJail,
+      onEndTurn: handleEndTurn,
+      onOpenChoice: openJunctionIfPending,
+      onOpenDebt: openDebtIfPending,
+      onViewProperties: handleViewProperties,
+      onRestart: handleRestart,
+    };
+  }
+
+  function renderAll(mapOptions) {
+    const { UI } = getNS();
+    if (!state || !UI) return;
+
+    const opts = Object.assign(
+      {
+        onNodeClick: handleNodeClick,
+      },
+      mapOptions || {}
+    );
+
+    if (
+      state.phase === 'WAITING_CHOICE' &&
+      Array.isArray(pendingJunctionOptions) &&
+      !opts.highlightEdges
+    ) {
+      const player = getActivePlayer();
+      if (player) {
+        opts.highlightEdges = pendingJunctionOptions.map(
+          (o) => `${player.nodeId}->${o.to}`
+        );
+      }
+    }
+
+    UI.renderMap(state, opts);
+    UI.renderSidebar(state, getSidebarCallbacks(), {
+      isRolling,
+      isBusy: isRolling || state.phase === 'MOVING',
+    });
+  }
+
+  function handleNodeClick(nodeId) {
+    const { UI } = getNS();
+    if (!state || !UI) return;
+    // Do not interrupt blocking decision modals
+    if (UI.isModalOpen()) return;
+    if (state.phase === 'WAITING_CHOICE' || state.phase === 'DEBT' || state.phase === 'GAME_OVER') {
+      return;
+    }
+    UI.showNodeDetailModal(state, nodeId);
+  }
+
+  function handleViewProperties() {
+    const { UI } = getNS();
+    const player = getActivePlayer();
+    if (!state || !UI || !player) return;
+    if (state.phase === 'DEBT') return;
+    UI.showPropertyDrawer(state, player);
+  }
+
+  function handleRestart() {
+    const { UI } = getNS();
+    clearTimers();
+    pendingJunctionOptions = null;
+    state = null;
+    if (UI) {
+      UI.closeModal();
+      UI.showSetup();
+    }
+  }
+
+  function startGame() {
+    const { State, UI } = getNS();
+    clearTimers();
+    pendingJunctionOptions = null;
+
+    const configs = UI.readSetupConfigs();
+    state = State.createGameState(configs);
+    addLog(`遊戲開始！共 ${configs.length} 位玩家從起點出發。`);
+
+    UI.closeModal();
+    UI.showGameApp();
+    renderAll();
+    UI.showToast(`輪到 ${getActivePlayer().name} 擲骰子！`);
+  }
+
+  function handleRoll() {
+    const { Engine, UI } = getNS();
+    if (!state || isRolling || state.phase !== 'READY') return;
+
+    const player = getActivePlayer();
+    if (!player || player.inJail) return;
+
+    isRolling = true;
+    const rolled = Engine.rollDice(state);
+    renderAll();
+
+    rollTimer = setTimeout(() => {
+      rollTimer = null;
+      isRolling = false;
+      addLog(
+        `${player.name} 擲出 ${rolled.die1} + ${rolled.die2} = ${rolled.total} 點。`
+      );
+      renderAll();
+      runNextStep();
+    }, ROLL_ANIM_MS);
+  }
+
+  function handlePayBail() {
+    const { Engine, State, UI } = getNS();
+    if (!state || isRolling || state.phase !== 'READY') return;
+
+    const player = getActivePlayer();
+    if (!player || !player.inJail) return;
+
+    isRolling = true;
+    const result = Engine.payBailAndRoll(state);
+    if (!result.ok) {
+      isRolling = false;
+      UI.showToast('現金不足，無法保釋！', 'loss');
+      renderAll();
+      return;
+    }
+
+    UI.showToast(`支付保釋金 -${UI.formatMoney(State.CONFIG.bailCost)}`, 'loss');
+    addLog(`${player.name} 支付保釋金 ${UI.formatMoney(State.CONFIG.bailCost)} 離開留置所。`);
+    renderAll();
+
+    rollTimer = setTimeout(() => {
+      rollTimer = null;
+      isRolling = false;
+      addLog(
+        `${player.name} 擲出 ${result.die1} + ${result.die2} = ${result.total} 點。`
+      );
+      renderAll();
+      runNextStep();
+    }, ROLL_ANIM_MS);
+  }
+
+  function handleSkipJail() {
+    const { Engine, UI } = getNS();
+    if (!state || isRolling || state.phase !== 'READY') return;
+
+    const player = getActivePlayer();
+    if (!player || !player.inJail) return;
+
+    Engine.skipTurnInJail(state);
+    addLog(`${player.name} 在留置所休息一回合。`);
+    UI.showToast(`${player.name} 留置休息一回合。`);
+    renderAll();
+  }
+
+  function runNextStep(chosenNodeId) {
+    const { Engine, BOARD, State, UI } = getNS();
+    if (!state || state.phase === 'GAME_OVER') return;
+
+    const player = getActivePlayer();
+    if (!player) return;
+
+    const res = Engine.stepOnce(state, chosenNodeId);
+
+    if (res.status === 'choose') {
+      pendingJunctionOptions = res.options || [];
+      renderAll();
+      openJunctionIfPending();
+      return;
+    }
+
+    pendingJunctionOptions = null;
+
+    if (res.farePaid > 0) {
+      UI.showToast(`交通票價 -${UI.formatMoney(res.farePaid)}`, 'loss');
+      addLog(`${player.name} 支付船／機票價 ${UI.formatMoney(res.farePaid)}。`);
+    }
+
+    if (res.passedStart) {
+      UI.showToast(
+        `經過起點！領取 ${UI.formatMoney(State.CONFIG.startSalary)}`,
+        'gain'
+      );
+      addLog(
+        `${player.name} 經過起點，領取獎金 ${UI.formatMoney(State.CONFIG.startSalary)}。`
+      );
+    }
+
+    renderAll({ movingPlayerId: player.id });
+
+    if (res.status === 'moved') {
+      stepTimer = setTimeout(() => {
+        stepTimer = null;
+        runNextStep();
+      }, STEP_MS);
+      return;
+    }
+
+    // Arrived at destination
+    const arrivedNode = BOARD.NODES[player.nodeId];
+    addLog(`${player.name} 抵達「${arrivedNode ? arrivedNode.name : player.nodeId}」。`);
+    stepTimer = setTimeout(() => {
+      stepTimer = null;
+      renderAll();
+      resolveCurrentLanding();
+    }, STEP_MS);
+  }
+
+  function openJunctionIfPending() {
+    const { UI } = getNS();
+    if (!state || state.phase !== 'WAITING_CHOICE' || !pendingJunctionOptions) {
+      return;
+    }
+    const anyAffordable = pendingJunctionOptions.some((o) => o.affordable);
+    if (!anyAffordable) {
+      state.stepsRemaining = 0;
+      state.phase = 'ACTION';
+      pendingJunctionOptions = null;
+      addLog('所有路線現金不足，結束本回合移動。');
+      renderAll();
+      return;
+    }
+    UI.showJunctionModal(state, pendingJunctionOptions, (targetId) => {
+      pendingJunctionOptions = null;
+      runNextStep(targetId);
+    });
+  }
+
+  function openDebtIfPending() {
+    const { Engine, BOARD, UI } = getNS();
+    if (!state || state.phase !== 'DEBT' || !state.pendingDebt) return;
+
+    const debt = state.pendingDebt;
+    const player = getActivePlayer();
+    if (!player) return;
+
+    UI.showDebtModal(
+      state,
+      debt,
+      (nodeId) => {
+        const nodeName = BOARD.NODES[nodeId] ? BOARD.NODES[nodeId].name : nodeId;
+        const sold = Engine.sellProperty(state, nodeId);
+        if (sold.ok) {
+          UI.showToast(`出售 ${nodeName} +${UI.formatMoney(sold.refunded)}`, 'gain');
+          addLog(
+            `${player.name} 出售 ${nodeName}，回收現金 ${UI.formatMoney(sold.refunded)}。`
+          );
+        }
+        if (player.cash >= debt.amount) {
+          const settled = Engine.settleDebtOrBankrupt(
+            state,
+            debt.amount,
+            debt.creditorId,
+            debt.recipients
+          );
+          if (settled.ok) {
+            state.phase = 'ACTION';
+            UI.closeModal();
+            UI.showToast(`已清償債務 -${UI.formatMoney(debt.amount)}`, 'loss');
+            addLog(`${player.name} 湊足資金，清償債務 ${UI.formatMoney(debt.amount)}。`);
+            renderAll();
+            return;
+          }
+        }
+        renderAll();
+        openDebtIfPending();
+      },
+      () => {
+        UI.closeModal();
+        addLog(`${player.name} 宣告破產！`);
+        const outcome = Engine.declareBankruptcy(state, debt.creditorId);
+        renderAll();
+        if (outcome.winnerId || state.phase === 'GAME_OVER') {
+          UI.showVictoryModal(state, handleRestart);
+        } else {
+          Engine.nextTurn(state);
+          const nextP = getActivePlayer();
+          if (nextP) {
+            addLog(`輪到 ${nextP.name}。`);
+            UI.showToast(`輪到 ${nextP.name} 擲骰子！`);
+          }
+          renderAll();
+        }
+      }
+    );
+  }
+
+  function resolveCurrentLanding() {
+    const { Engine, BOARD, State, UI } = getNS();
+    if (!state || state.phase === 'GAME_OVER') return;
+
+    const player = getActivePlayer();
+    if (!player) return;
+
+    const landing = Engine.resolveLanding(state);
+
+    if (landing.type === 'unowned_property') {
+      const node = BOARD.NODES[landing.nodeId];
+      UI.showBuyModal(
+        state,
+        node,
+        landing.canAfford,
+        () => {
+          const bought = Engine.buyProperty(state, node.id);
+          if (bought.ok) {
+            UI.showToast(`購入 ${node.name} -${UI.formatMoney(node.price)}`, 'loss');
+            addLog(`${player.name} 購入 ${node.name}（${UI.formatMoney(node.price)}）。`);
+            if (State.hasRegionMonopoly(state, player.id, node.region)) {
+              const regionName = BOARD.REGIONS[node.region].name;
+              UI.showToast(`👑 獨佔「${regionName}」區！過路費 1.5 倍！`, 'gain');
+              addLog(`${player.name} 獨佔「${regionName}」區域，過路費提升為 1.5 倍！`);
+            }
+          }
+          renderAll();
+        },
+        () => {
+          addLog(`${player.name} 放棄購買 ${node.name}。`);
+          renderAll();
+        }
+      );
+      return;
+    }
+
+    if (landing.type === 'own_property') {
+      const node = BOARD.NODES[landing.nodeId];
+      const prop = state.properties[node.id];
+      if (prop.level >= State.CONFIG.maxLevel) {
+        UI.showInfoModal(
+          `${node.name}（最高等級）`,
+          `這裡已經是你建造的頂級地標（${BOARD.LEVEL_LABELS[prop.level]}），無須再升級！`,
+          '確認'
+        );
+        return;
+      }
+      UI.showUpgradeModal(
+        state,
+        node,
+        prop,
+        landing.canUpgrade,
+        () => {
+          const upgraded = Engine.upgradeProperty(state, node.id);
+          if (upgraded.ok) {
+            UI.showToast(
+              `升級 ${node.name} 至 Lv.${upgraded.level} -${UI.formatMoney(node.upgradeCost)}`,
+              'loss'
+            );
+            addLog(
+              `${player.name} 將 ${node.name} 升級為 Lv.${upgraded.level}（${BOARD.LEVEL_LABELS[upgraded.level]}）。`
+            );
+          }
+          renderAll();
+        },
+        () => {
+          addLog(`${player.name} 維持 ${node.name} 目前等級。`);
+          renderAll();
+        }
+      );
+      return;
+    }
+
+    if (landing.type === 'rent') {
+      if (landing.ok) {
+        UI.showToast(
+          `支付過路費 -${UI.formatMoney(landing.rent)} 給 ${landing.ownerName}`,
+          'loss'
+        );
+        addLog(
+          `${player.name} 支付過路費 ${UI.formatMoney(landing.rent)} 給 ${landing.ownerName}。`
+        );
+        renderAll();
+        UI.showInfoModal(
+          `過路費：${landing.name}`,
+          `此地屬於 ${landing.ownerName}，已自動支付過路費 ${UI.formatMoney(landing.rent)}。`,
+          '確認'
+        );
+      } else {
+        addLog(
+          `${player.name} 欠 ${landing.ownerName} 過路費 ${UI.formatMoney(landing.rent)}，需籌措現金。`
+        );
+        renderAll();
+        openDebtIfPending();
+      }
+      return;
+    }
+
+    if (landing.type === 'tax') {
+      if (landing.ok) {
+        UI.showToast(`繳交稅金 -${UI.formatMoney(landing.amount)}`, 'loss');
+        addLog(`${player.name} 繳交${landing.name} ${UI.formatMoney(landing.amount)}。`);
+        renderAll();
+        UI.showInfoModal(
+          landing.name,
+          `已自動繳交稅金 ${UI.formatMoney(landing.amount)}。`,
+          '確認'
+        );
+      } else {
+        addLog(
+          `${player.name} 欠${landing.name} ${UI.formatMoney(landing.amount)}，需籌措現金。`
+        );
+        renderAll();
+        openDebtIfPending();
+      }
+      return;
+    }
+
+    if (landing.type === 'chance' || landing.type === 'fate') {
+      const deckName = landing.type;
+      const card = Engine.drawCard(state, deckName);
+      const effectRes = Engine.applyCard(state, card);
+      addLog(
+        `${player.name} 抽中${deckName === 'fate' ? '命運' : '機會'}卡「${card.title}」：${card.text}`
+      );
+      renderAll();
+
+      UI.showCardModal(deckName, card, () => {
+        if (!effectRes.ok && effectRes.pendingDebt) {
+          renderAll();
+          openDebtIfPending();
+          return;
+        }
+        if (effectRes.passedStart) {
+          UI.showToast(
+            `經過起點！領取 ${UI.formatMoney(State.CONFIG.startSalary)}`,
+            'gain'
+          );
+          addLog(
+            `${player.name} 領取經過起點獎金 ${UI.formatMoney(State.CONFIG.startSalary)}。`
+          );
+        }
+        renderAll();
+        if (card.effect && card.effect.type === 'move_to') {
+          resolveCurrentLanding();
+        } else if (card.effect && card.effect.type === 'jail') {
+          UI.showToast(`${player.name} 被送往留置所！`, 'loss');
+        }
+      });
+      return;
+    }
+
+    if (landing.type === 'rest') {
+      UI.showToast(`在${landing.name}悠閒休息！`);
+      renderAll();
+      return;
+    }
+
+    if (landing.type === 'jail') {
+      if (landing.justVisiting) {
+        UI.showToast('只是探監參觀，平安無事。');
+      }
+      renderAll();
+      return;
+    }
+
+    // start or fallback
+    renderAll();
+  }
+
+  function handleEndTurn() {
+    const { Engine, UI } = getNS();
+    if (!state || isRolling || state.phase !== 'ACTION') return;
+
+    Engine.nextTurn(state);
+    const nextPlayer = getActivePlayer();
+    if (nextPlayer) {
+      addLog(`—— 第 ${state.turnNumber} 回合：輪到 ${nextPlayer.name} ——`);
+      UI.showToast(`輪到 ${nextPlayer.name} 擲骰子！`);
+    }
+    renderAll();
+  }
+
+  function bindSetupEvents() {
+    const { UI } = getNS();
+    const countBtns = document.querySelectorAll('.count-btn');
+    for (let i = 0; i < countBtns.length; i++) {
+      countBtns[i].addEventListener('click', () => {
+        const count = parseInt(countBtns[i].getAttribute('data-count'), 10);
+        for (let j = 0; j < countBtns.length; j++) {
+          const isActive = countBtns[j] === countBtns[i];
+          countBtns[j].classList.toggle('active', isActive);
+          countBtns[j].setAttribute('aria-pressed', isActive ? 'true' : 'false');
+        }
+        UI.renderSetupRows(count);
+      });
+    }
+
+    const startBtn = document.getElementById('start-game-btn');
+    if (startBtn) {
+      startBtn.addEventListener('click', startGame);
+    }
+
+    UI.renderSetupRows(2);
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    bindSetupEvents();
+  });
+})();
+
+</script>
+</body>
+</html>

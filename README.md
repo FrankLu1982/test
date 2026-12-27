@@ -10,8 +10,8 @@
 - **零建置工具、開箱即玩**：採用傳統 `<script>` 命名空間（`window.TaiwanMonopoly`），無外部 CDN 或 API 依賴。
 
 ## 開始遊玩
-1. 下載或 clone 本儲存庫。
-2. 直接用現代瀏覽器開啟 [index.html](index.html)（或透過 GitHub Pages 部署 `main` 分支）。
+- **單一檔案直接玩（推薦）**：只需下載 [taiwan-monopoly.html](taiwan-monopoly.html) 單一檔案，用瀏覽器直接開啟即可遊玩（無需解壓縮）。
+- **完整資料夾**：下載或 clone 本儲存庫後，用現代瀏覽器開啟 [index.html](index.html)（或透過 GitHub Pages 部署 `main` 分支）。
 
 ## 執行自動測試
 使用 Node.js 內建測試執行器（無需安裝任何套件）：
