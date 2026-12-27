@@ -345,12 +345,15 @@ body {
 .player-token {
   cursor: pointer;
   transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
-  transform-box: fill-box;
-  transform-origin: center;
   filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.38));
 }
 
-.player-token.is-moving {
+.player-token-inner {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.player-token.is-moving .player-token-inner {
   animation: pawn-bounce 0.36s ease;
 }
 

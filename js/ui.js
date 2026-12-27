@@ -499,6 +499,9 @@
             class: 'player-token',
             'data-player-id': p.id,
           });
+          const inner = svgEl('g', {
+            class: 'player-token-inner',
+          });
           const ring = svgEl('circle', {
             cx: 0,
             cy: 0,
@@ -515,8 +518,9 @@
             'pointer-events': 'none',
           });
           emoji.textContent = p.token;
-          tokenEl.appendChild(ring);
-          tokenEl.appendChild(emoji);
+          inner.appendChild(ring);
+          inner.appendChild(emoji);
+          tokenEl.appendChild(inner);
           tokensLayer.appendChild(tokenEl);
         } else {
           const ring = tokenEl.querySelector('circle');
@@ -789,13 +793,42 @@
     }
   }
 
-  function openModal(titleId, innerHtml) {
+  let modalDismissCleanup = null;
+
+  function openModal(titleId, innerHtml, options) {
     const modal = document.getElementById('action-modal');
+    const app = document.getElementById('game-app');
     if (!modal) return;
+    if (modalDismissCleanup) {
+      modalDismissCleanup();
+      modalDismissCleanup = null;
+    }
     modal.innerHTML = `<div class="modal-card">${innerHtml}</div>`;
     modal.setAttribute('aria-labelledby', titleId);
     modal.setAttribute('aria-hidden', 'false');
     modal.classList.remove('hidden');
+    if (app) app.setAttribute('inert', '');
+
+    if (options && options.dismissible) {
+      const handleKeyDown = (e) => {
+        if (e.key === 'Escape') {
+          closeModal();
+          if (typeof options.onDismiss === 'function') options.onDismiss();
+        }
+      };
+      const handleBackdrop = (e) => {
+        if (e.target === modal) {
+          closeModal();
+          if (typeof options.onDismiss === 'function') options.onDismiss();
+        }
+      };
+      document.addEventListener('keydown', handleKeyDown);
+      modal.addEventListener('click', handleBackdrop);
+      modalDismissCleanup = () => {
+        document.removeEventListener('keydown', handleKeyDown);
+        modal.removeEventListener('click', handleBackdrop);
+      };
+    }
 
     const firstBtn = modal.querySelector('button:not(:disabled)');
     if (firstBtn && typeof firstBtn.focus === 'function') {
@@ -805,11 +838,17 @@
 
   function closeModal() {
     const modal = document.getElementById('action-modal');
+    const app = document.getElementById('game-app');
+    if (modalDismissCleanup) {
+      modalDismissCleanup();
+      modalDismissCleanup = null;
+    }
     if (!modal) return;
     modal.classList.add('hidden');
     modal.setAttribute('aria-hidden', 'true');
     modal.removeAttribute('aria-labelledby');
     modal.innerHTML = '';
+    if (app) app.removeAttribute('inert');
   }
 
   function isModalOpen() {
@@ -1022,7 +1061,23 @@
     const creditor = pendingDebt.creditorId
       ? state.players.find((p) => p.id === pendingDebt.creditorId)
       : null;
-    const creditorLabel = creditor ? creditor.name : '銀行／政府';
+    let creditorLabel = '銀行／政府';
+    if (creditor) {
+      creditorLabel = creditor.name;
+    } else if (
+      Array.isArray(pendingDebt.recipients) &&
+      pendingDebt.recipients.length > 0
+    ) {
+      const names = pendingDebt.recipients
+        .map((r) => {
+          const rec = state.players.find((p) => p.id === r.playerId);
+          return rec ? `${rec.name} (${formatMoney(r.amount)})` : null;
+        })
+        .filter(Boolean);
+      if (names.length > 0) {
+        creditorLabel = names.join('、');
+      }
+    }
     const shortfall = Math.max(0, pendingDebt.amount - player.cash);
 
     const ownedIds = Object.keys(state.properties).filter(
@@ -1124,7 +1179,8 @@
         <div class="modal-actions">
           <button type="button" class="btn btn-primary" data-action="close">關閉</button>
         </div>
-      `
+      `,
+      { dismissible: true, onDismiss: onClose }
     );
 
     const modal = document.getElementById('action-modal');
@@ -1149,7 +1205,8 @@
           <div class="modal-actions">
             <button type="button" class="btn btn-primary" data-action="close">關閉</button>
           </div>
-        `
+        `,
+        { dismissible: true, onDismiss: onClose }
       );
     } else {
       const region = BOARD.REGIONS[node.region];
@@ -1185,7 +1242,8 @@
           <div class="modal-actions">
             <button type="button" class="btn btn-primary" data-action="close">關閉</button>
           </div>
-        `
+        `,
+        { dismissible: true, onDismiss: onClose }
       );
     }
 

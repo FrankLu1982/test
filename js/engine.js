@@ -141,14 +141,25 @@
     return { status: 'moved', passedStart, farePaid };
   }
 
-  function settleDebtOrBankrupt(state, amount, creditorId) {
+  function settleDebtOrBankrupt(state, amount, creditorId, recipients) {
     const player = getActivePlayer(state);
     if (!player) return { ok: false };
     if (amount <= 0) return { ok: true };
 
+    const validRecipients = Array.isArray(recipients) && recipients.length > 0
+      ? recipients.filter((r) => r && r.playerId && r.amount > 0)
+      : null;
+
     if (player.cash >= amount) {
       player.cash -= amount;
-      if (creditorId) {
+      if (validRecipients) {
+        for (let i = 0; i < validRecipients.length; i++) {
+          const rec = getPlayerById(state, validRecipients[i].playerId);
+          if (rec && !rec.bankrupt) {
+            rec.cash += validRecipients[i].amount;
+          }
+        }
+      } else if (creditorId) {
         const creditor = getPlayerById(state, creditorId);
         if (creditor && !creditor.bankrupt) {
           creditor.cash += amount;
@@ -164,6 +175,7 @@
       playerId: player.id,
       amount,
       creditorId: creditorId || null,
+      recipients: validRecipients || null,
     };
     state.pendingDebt = pendingDebt;
     state.phase = 'DEBT';
@@ -340,7 +352,8 @@
         }
         return { message: card.text, ok: true };
       }
-      const settlement = settleDebtOrBankrupt(state, total, null);
+      const recipients = others.map((p) => ({ playerId: p.id, amount: perPlayer }));
+      const settlement = settleDebtOrBankrupt(state, total, null, recipients);
       return {
         message: card.text,
         ok: settlement.ok,
@@ -372,7 +385,7 @@
         player.cash += CONFIG.startSalary;
         passedStart = true;
       }
-      player.prevNodeId = player.nodeId;
+      player.prevNodeId = null;
       player.nodeId = targetId;
       state.stepsRemaining = 0;
       return {
@@ -425,7 +438,19 @@
 
     const remainingCash = Math.max(0, player.cash);
     const creditor = creditorId ? getPlayerById(state, creditorId) : null;
-    const validCreditor = creditor && !creditor.bankrupt ? creditor : null;
+    const validCreditor =
+      creditor && !creditor.bankrupt && creditor.id !== player.id
+        ? creditor
+        : null;
+    const multiRecipients =
+      !validCreditor &&
+      state.pendingDebt &&
+      state.pendingDebt.playerId === player.id &&
+      Array.isArray(state.pendingDebt.recipients)
+        ? state.pendingDebt.recipients
+            .map((r) => getPlayerById(state, r.playerId))
+            .filter((p) => p && !p.bankrupt && p.id !== player.id)
+        : [];
 
     const propIds = Object.keys(state.properties);
     for (let i = 0; i < propIds.length; i++) {
@@ -442,6 +467,13 @@
 
     if (validCreditor) {
       validCreditor.cash += remainingCash;
+    } else if (multiRecipients.length > 0 && remainingCash > 0) {
+      const share = Math.floor(remainingCash / multiRecipients.length);
+      let remainder = remainingCash % multiRecipients.length;
+      for (let i = 0; i < multiRecipients.length; i++) {
+        multiRecipients[i].cash += share + (remainder > 0 ? 1 : 0);
+        if (remainder > 0) remainder -= 1;
+      }
     }
 
     player.cash = 0;

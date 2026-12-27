@@ -288,7 +288,8 @@
           const settled = Engine.settleDebtOrBankrupt(
             state,
             debt.amount,
-            debt.creditorId
+            debt.creditorId,
+            debt.recipients
           );
           if (settled.ok) {
             state.phase = 'ACTION';

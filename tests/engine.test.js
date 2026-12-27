@@ -385,3 +385,105 @@ test('bankruptcy to player creditor transfers properties (keeping levels) and ca
   assert.equal(s1.phase, 'GAME_OVER');
   assert.deepEqual(s1.properties.yilan, { ownerId: null, level: 0 });
 });
+
+test('negative all_players card preserves recipients in pendingDebt, credits them on payoff, and splits cash on bankruptcy', () => {
+  const s = State.createGameState(makePlayers(3));
+  const [p1, p2, p3] = s.players;
+  p1.cash = 400;
+  p2.cash = 1000;
+  p3.cash = 1000;
+  s.properties.keelung = { ownerId: 'p1', level: 0 };
+
+  const card = {
+    id: 'test_boba',
+    deck: 'fate',
+    title: '請大家喝珍奶',
+    text: '每人 $300',
+    effect: { type: 'all_players', amount: -300 },
+  };
+  const res = Engine.applyCard(s, card);
+  assert.equal(res.ok, false);
+  assert.equal(s.phase, 'DEBT');
+  assert.equal(s.pendingDebt.amount, 600);
+  assert.deepEqual(s.pendingDebt.recipients, [
+    { playerId: 'p2', amount: 300 },
+    { playerId: 'p3', amount: 300 },
+  ]);
+
+  // Pay off after raising cash -> both opponents receive $300
+  p1.cash = 800;
+  const settled = Engine.settleDebtOrBankrupt(
+    s,
+    s.pendingDebt.amount,
+    s.pendingDebt.creditorId,
+    s.pendingDebt.recipients
+  );
+  assert.equal(settled.ok, true);
+  assert.equal(p1.cash, 200);
+  assert.equal(p2.cash, 1300);
+  assert.equal(p3.cash, 1300);
+  assert.equal(s.pendingDebt, null);
+
+  // Bankruptcy splits remaining cash among recipients
+  const s2 = State.createGameState(makePlayers(3));
+  const [a1, a2, a3] = s2.players;
+  a1.cash = 201;
+  a2.cash = 1000;
+  a3.cash = 1000;
+  Engine.applyCard(s2, card);
+  Engine.declareBankruptcy(s2, null);
+  assert.equal(a1.bankrupt, true);
+  assert.equal(a1.cash, 0);
+  assert.equal(a2.cash, 1101);
+  assert.equal(a3.cash, 1100);
+});
+
+test('move_to card clears prevNodeId so player is not blocked from returning on next turn', () => {
+  const s = State.createGameState(makePlayers(2));
+  const p1 = s.players[0];
+  p1.nodeId = 'kaohsiung';
+  p1.prevNodeId = 'rest';
+
+  const card = {
+    id: 'test_fly',
+    deck: 'chance',
+    title: '飛往澎湖',
+    text: '前往澎湖',
+    effect: { type: 'move_to', targetId: 'penghu', passStartBonus: false },
+  };
+  const res = Engine.applyCard(s, card);
+  assert.equal(res.movedTo, 'penghu');
+  assert.equal(p1.nodeId, 'penghu');
+  assert.equal(p1.prevNodeId, null);
+
+  const next = State.getAvailableNextEdges(s, 'p1').map((e) => e.to).sort();
+  assert.deepEqual(next, ['chiayi_county', 'kaohsiung']);
+});
+
+test('per_property card charges or rewards per owned county and payBailAndRoll fails when cash < 500', () => {
+  const s = State.createGameState(makePlayers(2));
+  const p1 = s.players[0];
+  p1.cash = 1000;
+  s.properties.taipei = { ownerId: 'p1', level: 0 };
+  s.properties.keelung = { ownerId: 'p1', level: 0 };
+
+  const repairCard = {
+    id: 'test_repair',
+    deck: 'fate',
+    title: '防震修繕',
+    text: '每縣市 $250',
+    effect: { type: 'per_property', amount: -250 },
+  };
+  const r = Engine.applyCard(s, repairCard);
+  assert.equal(r.ok, true);
+  assert.equal(p1.cash, 500);
+
+  p1.inJail = true;
+  p1.jailTurns = 1;
+  p1.cash = 499;
+  const bailRes = Engine.payBailAndRoll(s, () => 0);
+  assert.equal(bailRes.ok, false);
+  assert.equal(p1.inJail, true);
+  assert.equal(p1.cash, 499);
+});
+
