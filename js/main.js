@@ -196,7 +196,13 @@
     const { UI } = getNS();
     if (!state || isRolling || state.phase !== 'READY') return;
     const player = getActivePlayer();
-    if (!player || player.islandStay || !player.items || player.items.chooseDice <= 0) {
+    if (
+      !player ||
+      player.inJail ||
+      player.islandStay ||
+      !player.items ||
+      player.items.chooseDice <= 0
+    ) {
       return;
     }
     UI.showChooseDiceModal((val) => {

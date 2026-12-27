@@ -21,7 +21,7 @@
     rest: { fill: '#0891b2', text: '休', label: '休憩站' },
     jail: { fill: '#475569', text: '獄', label: '留置所' },
     port: { fill: '#0284c7', text: '港', label: null },
-    airport: { fill: '#ea580c', text: '機', label: null },
+    airport: { fill: '#ea580c', text: '航', label: null },
     island: { fill: '#7c3aed', text: '輪', label: null },
   };
 
@@ -715,6 +715,7 @@
           : '';
       const canUseChoose =
         state.phase === 'READY' &&
+        !activePlayer.inJail &&
         !activePlayer.islandStay &&
         !flags.isBusy &&
         items.chooseDice > 0;
@@ -905,6 +906,7 @@
   }
 
   let modalDismissCleanup = null;
+  let wheelSpinTimer = null;
 
   function openModal(titleId, innerHtml, options) {
     const modal = document.getElementById('action-modal');
@@ -913,6 +915,10 @@
     if (modalDismissCleanup) {
       modalDismissCleanup();
       modalDismissCleanup = null;
+    }
+    if (wheelSpinTimer) {
+      clearTimeout(wheelSpinTimer);
+      wheelSpinTimer = null;
     }
     modal.innerHTML = `<div class="modal-card">${innerHtml}</div>`;
     modal.setAttribute('aria-labelledby', titleId);
@@ -953,6 +959,10 @@
     if (modalDismissCleanup) {
       modalDismissCleanup();
       modalDismissCleanup = null;
+    }
+    if (wheelSpinTimer) {
+      clearTimeout(wheelSpinTimer);
+      wheelSpinTimer = null;
     }
     if (!modal) return;
     modal.classList.add('hidden');
@@ -1569,7 +1579,7 @@
           </select>
         </div>
         <div class="modal-actions">
-          <button type="button" class="btn btn-primary" data-action="place">🚧 確定放置</button>
+          <button type="button" class="btn btn-primary" data-action="place"${candidates.length === 0 ? ' disabled' : ''}>🚧 確定放置</button>
           <button type="button" class="btn btn-secondary" data-action="cancel">取消</button>
         </div>
       `,
@@ -1669,7 +1679,11 @@
       wheelSvg.style.transform = `rotate(${targetAngle}deg)`;
       resultBox.textContent = '轉動中…';
 
-      setTimeout(() => {
+      if (wheelSpinTimer) {
+        clearTimeout(wheelSpinTimer);
+      }
+      wheelSpinTimer = setTimeout(() => {
+        wheelSpinTimer = null;
         resultBox.textContent = chosenSegment.desc || chosenSegment.label;
         spinBtn.classList.add('hidden');
         confirmBtn.classList.remove('hidden');

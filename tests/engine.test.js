@@ -249,3 +249,127 @@ test('chance/fate deck reshuffle and negative all_players debt distribution', ()
   assert.equal(p2.cash, 1300);
   assert.equal(p3.cash, 1300);
 });
+
+test('junction pause at hualien returns choose with options excluding prevNodeId', () => {
+  const s = State.createGameState(makePlayers(2));
+  const p1 = s.players[0];
+  p1.nodeId = 'hualien';
+  p1.prevNodeId = 'yilan';
+  s.stepsRemaining = 2;
+
+  const res = Engine.stepOnce(s);
+  assert.equal(res.status, 'choose');
+  assert.equal(s.phase, 'WAITING_CHOICE');
+  const targets = res.options.map((o) => o.to).sort();
+  assert.deepEqual(targets, ['fate_1', 'nantou']);
+});
+
+test('chooseDice overrides doubleDiceTurns without consuming a double-dice turn', () => {
+  const s = State.createGameState(makePlayers(2));
+  const p1 = s.players[0];
+  p1.items.chooseDice = 1;
+  p1.doubleDiceTurns = 3;
+
+  const r = Engine.rollDice(s, seqRng([0.9]), 4);
+  assert.equal(r.usedChoose, true);
+  assert.equal(r.usedDouble, false);
+  assert.equal(r.total, 4);
+  assert.equal(p1.items.chooseDice, 0);
+  assert.equal(p1.doubleDiceTurns, 3);
+});
+
+test('wheel cash loss triggers DEBT state when cash is insufficient', () => {
+  const s = State.createGameState(makePlayers(2));
+  const p1 = s.players[0];
+  p1.cash = 200;
+  p1.nodeId = 'penghu';
+  p1.islandStay = 'penghu';
+
+  const lossSeg = BOARD.ISLAND_WHEELS.penghu.segments.find((x) => x.amount === -800);
+  const res = Engine.applyWheelResult(s, 'penghu', lossSeg);
+  assert.equal(res.ok, false);
+  assert.equal(s.phase, 'DEBT');
+  assert.equal(s.pendingDebt.amount, 800);
+  assert.equal(p1.islandStay, null);
+  assert.equal(p1.nodeId, 'chiayi_port');
+});
+
+test('applyCard move_to island sets islandStay, passStartBonus grants salary, jail sets inJail, and per_property charges', () => {
+  const s = State.createGameState(makePlayers(2));
+  const p1 = s.players[0];
+  p1.cash = 5000;
+
+  const toIsland = Engine.applyCard(s, {
+    id: 'c_penghu',
+    deck: 'chance',
+    title: '離島旅遊',
+    text: '前往澎湖',
+    effect: { type: 'move_to', targetId: 'penghu', passStartBonus: false },
+  });
+  assert.equal(toIsland.movedTo, 'penghu');
+  assert.equal(p1.islandStay, 'penghu');
+  assert.equal(p1.cash, 5000);
+
+  const toStart = Engine.applyCard(s, {
+    id: 'c_taipei',
+    deck: 'chance',
+    title: '高鐵直達台北',
+    text: '前往台北並領薪',
+    effect: { type: 'move_to', targetId: 'taipei', passStartBonus: true },
+  });
+  assert.equal(toStart.passedStart, true);
+  assert.equal(p1.cash, 7000);
+
+  s.properties.taipei = { ownerId: 'p1', level: 0 };
+  s.properties.keelung = { ownerId: 'p1', level: 0 };
+  Engine.applyCard(s, {
+    id: 'f_repair',
+    deck: 'fate',
+    title: '防震修繕',
+    text: '每縣市 $250',
+    effect: { type: 'per_property', amount: -250 },
+  });
+  assert.equal(p1.cash, 6500);
+
+  Engine.applyCard(s, {
+    id: 'f_typhoon',
+    deck: 'fate',
+    title: '颱風停班',
+    text: '留置 1 回合',
+    effect: { type: 'jail' },
+  });
+  assert.equal(p1.nodeId, 'jail');
+  assert.equal(p1.inJail, true);
+  assert.equal(p1.islandStay, null);
+});
+
+test('payBailAndRoll fails when cash < 500, skipTurnInJail clears jail, and bankruptcy transfers or resets properties', () => {
+  const s = State.createGameState(makePlayers(3));
+  const [p1, p2, p3] = s.players;
+  p1.inJail = true;
+  p1.jailTurns = 1;
+  p1.cash = 499;
+  assert.equal(Engine.payBailAndRoll(s, seqRng([0])).ok, false);
+  assert.equal(p1.inJail, true);
+
+  Engine.skipTurnInJail(s);
+  assert.equal(p1.inJail, false);
+  assert.equal(s.phase, 'ACTION');
+
+  p1.cash = 350;
+  p2.cash = 2000;
+  s.properties.keelung = { ownerId: 'p1', level: 3 };
+  assert.equal(Engine.declareBankruptcy(s, 'p2').winnerId, null);
+  assert.equal(p2.cash, 2350);
+  assert.deepEqual(s.properties.keelung, { ownerId: 'p2', level: 3 });
+
+  s.activePlayerIndex = 2;
+  s.activePlayerId = 'p3';
+  p3.cash = 500;
+  s.properties.yilan = { ownerId: 'p3', level: 2 };
+  const win = Engine.declareBankruptcy(s, null);
+  assert.equal(win.winnerId, 'p2');
+  assert.equal(s.phase, 'GAME_OVER');
+  assert.deepEqual(s.properties.yilan, { ownerId: null, level: 0 });
+});
+
