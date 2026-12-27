@@ -60,6 +60,12 @@
       prevNodeId: null,
       inJail: false,
       jailTurns: 0,
+      islandStay: null,
+      doubleDiceTurns: 0,
+      items: {
+        chooseDice: 0,
+        roadblock: 0,
+      },
       bankrupt: false,
     }));
 
@@ -91,6 +97,7 @@
       winnerId: null,
       players,
       properties,
+      roadblocks: {},
       decks: {
         chance: { draw: chanceCards, discard: [] },
         fate: { draw: fateCards, discard: [] },

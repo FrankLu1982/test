@@ -1037,3 +1037,172 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ==========================================================================
+   新增功能樣式：航線、柵欄、道具欄、單骰/雙骰轉動特效、離島轉盤
+   ========================================================================== */
+
+.route-air {
+  stroke: #f59e0b;
+  stroke-width: 2.6;
+  stroke-dasharray: 8 6;
+  opacity: 0.9;
+}
+
+.dice-row {
+  perspective: 520px;
+}
+
+.die-face.is-rolling {
+  animation: dice-spin-tumble 0.72s cubic-bezier(0.25, 0.8, 0.35, 1) infinite;
+}
+
+@keyframes dice-spin-tumble {
+  0% {
+    transform: rotateZ(0deg) rotateX(0deg) rotateY(0deg) scale(1);
+  }
+  25% {
+    transform: rotateZ(95deg) rotateX(180deg) rotateY(70deg) scale(1.12);
+  }
+  50% {
+    transform: rotateZ(190deg) rotateX(360deg) rotateY(150deg) scale(1.06);
+  }
+  75% {
+    transform: rotateZ(285deg) rotateX(540deg) rotateY(240deg) scale(1.12);
+  }
+  100% {
+    transform: rotateZ(360deg) rotateX(720deg) rotateY(360deg) scale(1);
+  }
+}
+
+.item-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.buff-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #fff;
+  background: linear-gradient(135deg, #7c3aed, #6366f1);
+  box-shadow: 0 2px 6px rgba(124, 58, 237, 0.3);
+}
+
+.btn-item {
+  padding: 6px 10px;
+  font-size: 0.82rem;
+  border-radius: 9px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #1e293b;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.15s ease;
+}
+
+.btn-item:hover:not(:disabled) {
+  background: #e0f2fe;
+  border-color: #0ea5e9;
+  transform: translateY(-1px);
+}
+
+.btn-item:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.dice-choice-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 14px 0;
+}
+
+.dice-choice-btn {
+  font-size: 1.5rem;
+  font-weight: 800;
+  padding: 14px 0;
+  border-radius: 12px;
+  border: 2px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.dice-choice-btn:hover {
+  border-color: #0284c7;
+  background: #e0f2fe;
+  transform: translateY(-2px);
+}
+
+.wheel-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 10px 0 14px;
+}
+
+.wheel-container {
+  position: relative;
+  width: 264px;
+  height: 264px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.wheel-pointer {
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 0;
+  height: 0;
+  border-left: 12px solid transparent;
+  border-right: 12px solid transparent;
+  border-top: 22px solid #dc2626;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35));
+  z-index: 3;
+}
+
+.wheel-svg {
+  width: 256px;
+  height: 256px;
+  border-radius: 50%;
+  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.28);
+  transition: transform 3.4s cubic-bezier(0.15, 0.72, 0.12, 1);
+}
+
+.wheel-result-box {
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: #f0f9ff;
+  border: 1px solid #bae6fd;
+  color: #0c4a6e;
+  font-weight: 700;
+  text-align: center;
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.player-items-mini {
+  font-size: 0.74rem;
+  color: #475569;
+  margin-top: 3px;
+}
+
+.roadblock-badge {
+  pointer-events: none;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.45));
+}

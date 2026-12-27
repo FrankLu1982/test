@@ -5,53 +5,71 @@
   const BOARD =
     (hasWindow && window.TaiwanMonopoly && window.TaiwanMonopoly.BOARD) ||
     (typeof require === 'function' ? require('../data/board.js') : null);
-  const CARDS =
-    (hasWindow && window.TaiwanMonopoly && window.TaiwanMonopoly.CARDS) ||
-    (typeof require === 'function' ? require('../data/cards.js') : null);
   const State =
     (hasWindow && window.TaiwanMonopoly && window.TaiwanMonopoly.State) ||
     (typeof require === 'function' ? require('./state.js') : null);
 
-  if (!BOARD || !CARDS || !State) {
-    throw new Error('BOARD, CARDS, and State must be loaded before js/engine.js');
+  if (!BOARD || !State) {
+    throw new Error('BOARD and State must be loaded before js/engine.js');
   }
 
   const { CONFIG } = State;
 
   function getActivePlayer(state) {
-    return state.players[state.activePlayerIndex];
+    if (!state || !Array.isArray(state.players)) return null;
+    return state.players[state.activePlayerIndex] || null;
   }
 
   function getPlayerById(state, playerId) {
+    if (!state || !playerId) return null;
     return state.players.find((p) => p.id === playerId) || null;
   }
 
-  function shuffleInPlace(arr, rng) {
+  function rollOneDie(rng) {
     const rand = typeof rng === 'function' ? rng : Math.random;
-    for (let i = arr.length - 1; i > 0; i--) {
-      const j = Math.floor(rand() * (i + 1));
-      const tmp = arr[i];
-      arr[i] = arr[j];
-      arr[j] = tmp;
-    }
-    return arr;
+    return Math.floor(rand() * 6) + 1;
   }
 
-  function rollDice(state, rng) {
-    const rand = typeof rng === 'function' ? rng : Math.random;
-    const die1 = Math.floor(rand() * 6) + 1;
-    const die2 = Math.floor(rand() * 6) + 1;
-    const total = die1 + die2;
+  function rollDice(state, rng, chosenValue) {
+    const player = getActivePlayer(state);
+    if (!player) return null;
 
-    state.lastDice = { die1, die2, total };
+    let die1;
+    let die2 = null;
+    let total;
+    let usedDouble = false;
+    let usedChoose = false;
+
+    if (
+      typeof chosenValue === 'number' &&
+      chosenValue >= 1 &&
+      chosenValue <= 6 &&
+      player.items &&
+      player.items.chooseDice > 0
+    ) {
+      player.items.chooseDice -= 1;
+      die1 = Math.floor(chosenValue);
+      total = die1;
+      usedChoose = true;
+    } else if (player.doubleDiceTurns > 0) {
+      die1 = rollOneDie(rng);
+      die2 = rollOneDie(rng);
+      total = die1 + die2;
+      player.doubleDiceTurns -= 1;
+      usedDouble = true;
+    } else {
+      die1 = rollOneDie(rng);
+      total = die1;
+    }
+
+    state.lastDice = { die1, die2, total, usedDouble, usedChoose };
     state.stepsRemaining = total;
     state.phase = 'MOVING';
 
-    // Doubles do NOT grant an extra turn (1 roll per turn).
-    return { die1, die2, total };
+    return { die1, die2, total, usedDouble, usedChoose };
   }
 
-  function payBailAndRoll(state, rng) {
+  function payBailAndRoll(state, rng, chosenValue) {
     const player = getActivePlayer(state);
     if (!player || !player.inJail) {
       return { ok: false };
@@ -59,86 +77,237 @@
     if (player.cash < CONFIG.bailCost) {
       return { ok: false };
     }
+
     player.cash -= CONFIG.bailCost;
     player.inJail = false;
     player.jailTurns = 0;
 
-    const rolled = rollDice(state, rng);
-    return {
-      ok: true,
-      die1: rolled.die1,
-      die2: rolled.die2,
-      total: rolled.total,
-    };
+    const rolled = rollDice(state, rng, chosenValue);
+    return { ok: true, ...rolled };
   }
 
   function skipTurnInJail(state) {
     const player = getActivePlayer(state);
-    if (!player || !player.inJail) return;
+    if (!player) return;
 
-    player.jailTurns = Math.max(0, (player.jailTurns || 1) - 1);
-    if (player.jailTurns === 0) {
-      player.inJail = false;
-    }
+    player.inJail = false;
+    player.jailTurns = 0;
     state.stepsRemaining = 0;
+    state.lastDice = null;
     state.phase = 'ACTION';
   }
 
   function stepOnce(state, targetNodeId) {
     const player = getActivePlayer(state);
-    if (!player || state.stepsRemaining <= 0) {
+    if (!player) {
+      return { status: 'arrived', passedStart: false, farePaid: 0, hitRoadblock: false };
+    }
+
+    if (state.stepsRemaining <= 0) {
       state.phase = 'ACTION';
-      return { status: 'arrived', passedStart: false, farePaid: 0 };
+      return { status: 'arrived', passedStart: false, farePaid: 0, hitRoadblock: false };
     }
 
     const options = State.getAvailableNextEdges(state, player.id);
     if (options.length === 0) {
       state.stepsRemaining = 0;
       state.phase = 'ACTION';
-      return { status: 'arrived', passedStart: false, farePaid: 0 };
+      return { status: 'arrived', passedStart: false, farePaid: 0, hitRoadblock: false };
     }
 
-    let chosen = null;
+    let chosenEdge = null;
     if (targetNodeId) {
-      chosen = options.find((edge) => edge.to === targetNodeId) || null;
-      if (!chosen || !chosen.affordable) {
+      chosenEdge = options.find((opt) => opt.to === targetNodeId) || null;
+      if (!chosenEdge || !chosenEdge.affordable) {
         state.phase = 'WAITING_CHOICE';
-        return { status: 'choose', passedStart: false, farePaid: 0, options };
+        return {
+          status: 'choose',
+          passedStart: false,
+          farePaid: 0,
+          hitRoadblock: false,
+          options,
+        };
       }
     } else if (options.length > 1) {
       state.phase = 'WAITING_CHOICE';
-      return { status: 'choose', passedStart: false, farePaid: 0, options };
+      return {
+        status: 'choose',
+        passedStart: false,
+        farePaid: 0,
+        hitRoadblock: false,
+        options,
+      };
     } else {
-      chosen = options[0];
-      if (!chosen.affordable) {
+      chosenEdge = options[0];
+      if (!chosenEdge.affordable) {
         state.phase = 'WAITING_CHOICE';
-        return { status: 'choose', passedStart: false, farePaid: 0, options };
+        return {
+          status: 'choose',
+          passedStart: false,
+          farePaid: 0,
+          hitRoadblock: false,
+          options,
+        };
       }
     }
 
-    let farePaid = 0;
-    if (chosen.cost > 0) {
-      player.cash -= chosen.cost;
-      farePaid = chosen.cost;
+    const farePaid = chosenEdge.cost || 0;
+    if (farePaid > 0) {
+      player.cash -= farePaid;
     }
 
     player.prevNodeId = player.nodeId;
-    player.nodeId = chosen.to;
+    player.nodeId = chosenEdge.to;
     state.stepsRemaining -= 1;
 
     let passedStart = false;
-    if (chosen.to === 'start') {
+    if (chosenEdge.to === 'start') {
       player.cash += CONFIG.startSalary;
       passedStart = true;
     }
 
+    // Roadblock stops any player entering this node
+    if (state.roadblocks && state.roadblocks[chosenEdge.to]) {
+      const blockedBy = state.roadblocks[chosenEdge.to];
+      delete state.roadblocks[chosenEdge.to];
+      state.stepsRemaining = 0;
+      state.phase = 'ACTION';
+      return {
+        status: 'arrived',
+        passedStart,
+        farePaid,
+        hitRoadblock: true,
+        blockedBy,
+      };
+    }
+
     if (state.stepsRemaining === 0) {
       state.phase = 'ACTION';
-      return { status: 'arrived', passedStart, farePaid };
+      return { status: 'arrived', passedStart, farePaid, hitRoadblock: false };
     }
 
     state.phase = 'MOVING';
-    return { status: 'moved', passedStart, farePaid };
+    return { status: 'moved', passedStart, farePaid, hitRoadblock: false };
+  }
+
+  function travelToIsland(state, islandId) {
+    const player = getActivePlayer(state);
+    const islandNode = BOARD.NODES[islandId];
+    if (!player || !islandNode || islandNode.type !== 'island') {
+      return { ok: false };
+    }
+    player.prevNodeId = null;
+    player.nodeId = islandId;
+    player.islandStay = islandId;
+    state.stepsRemaining = 0;
+    state.phase = 'ACTION';
+    return { ok: true, islandId };
+  }
+
+  function flyBetweenAirports(state) {
+    const player = getActivePlayer(state);
+    if (!player) return { ok: false };
+    const node = BOARD.NODES[player.nodeId];
+    if (!node || node.type !== 'airport' || !node.flyTo) {
+      return { ok: false };
+    }
+    const targetId = node.flyTo;
+    player.prevNodeId = null;
+    player.nodeId = targetId;
+    state.stepsRemaining = 0;
+    state.phase = 'ACTION';
+    return { ok: true, targetId };
+  }
+
+  function spinIslandWheel(state, islandId, rng) {
+    const wheel = BOARD.ISLAND_WHEELS && BOARD.ISLAND_WHEELS[islandId];
+    if (!wheel || !Array.isArray(wheel.segments) || wheel.segments.length === 0) {
+      throw new Error(`Unknown island wheel: ${islandId}`);
+    }
+    const rand = typeof rng === 'function' ? rng : Math.random;
+    const segmentIndex = Math.floor(rand() * wheel.segments.length);
+    return {
+      segmentIndex,
+      segment: wheel.segments[segmentIndex],
+    };
+  }
+
+  function applyWheelResult(state, islandId, segment) {
+    const player = getActivePlayer(state);
+    if (!player || !segment) return { ok: false };
+
+    let ok = true;
+    let pendingDebt = null;
+    let sentToJail = false;
+
+    if (segment.kind === 'cash') {
+      if (segment.amount >= 0) {
+        player.cash += segment.amount;
+      } else {
+        const settlement = settleDebtOrBankrupt(state, -segment.amount, null);
+        ok = settlement.ok;
+        pendingDebt = settlement.pendingDebt || null;
+      }
+    } else if (segment.kind === 'jail') {
+      player.prevNodeId = null;
+      player.nodeId = 'jail';
+      player.inJail = true;
+      player.jailTurns = 1;
+      sentToJail = true;
+    } else if (segment.kind === 'item') {
+      if (!player.items) {
+        player.items = { chooseDice: 0, roadblock: 0 };
+      }
+      if (segment.item === 'chooseDice') {
+        player.items.chooseDice += 1;
+      } else if (segment.item === 'roadblock') {
+        player.items.roadblock += 1;
+      }
+    } else if (segment.kind === 'buff' && segment.buff === 'doubleDice') {
+      const turns = typeof segment.turns === 'number' ? segment.turns : 5;
+      player.doubleDiceTurns = (player.doubleDiceTurns || 0) + turns;
+    }
+
+    // Finish the 1-turn stay and return to departure port unless detained
+    player.islandStay = null;
+    let returnedTo = null;
+    if (!sentToJail) {
+      const islandNode = BOARD.NODES[islandId];
+      if (islandNode && islandNode.returnTo) {
+        player.prevNodeId = null;
+        player.nodeId = islandNode.returnTo;
+        returnedTo = islandNode.returnTo;
+      }
+    }
+
+    return {
+      ok,
+      pendingDebt,
+      sentToJail,
+      returnedTo,
+      desc: segment.desc || segment.label,
+    };
+  }
+
+  function placeRoadblock(state, nodeId) {
+    const player = getActivePlayer(state);
+    const node = BOARD.NODES[nodeId];
+    if (!player || !node || node.type === 'island') {
+      return { ok: false };
+    }
+    if (!player.items || player.items.roadblock <= 0) {
+      return { ok: false };
+    }
+    if (!state.roadblocks) {
+      state.roadblocks = {};
+    }
+    if (state.roadblocks[nodeId]) {
+      return { ok: false };
+    }
+
+    player.items.roadblock -= 1;
+    state.roadblocks[nodeId] = player.id;
+    return { ok: true, nodeId };
   }
 
   function settleDebtOrBankrupt(state, amount, creditorId, recipients) {
@@ -146,9 +315,10 @@
     if (!player) return { ok: false };
     if (amount <= 0) return { ok: true };
 
-    const validRecipients = Array.isArray(recipients) && recipients.length > 0
-      ? recipients.filter((r) => r && r.playerId && r.amount > 0)
-      : null;
+    const validRecipients =
+      Array.isArray(recipients) && recipients.length > 0
+        ? recipients.filter((r) => r && r.playerId && r.amount > 0)
+        : null;
 
     if (player.cash >= amount) {
       player.cash -= amount;
@@ -187,11 +357,31 @@
     const node = BOARD.NODES[player.nodeId];
 
     if (node.type === 'start') {
-      // Salary is already granted once when entering 'start' in stepOnce or applyCard.
       return { type: 'start', nodeId: node.id, name: node.name };
     }
     if (node.type === 'rest') {
       return { type: 'rest', nodeId: node.id, name: node.name };
+    }
+    if (node.type === 'port') {
+      return {
+        type: 'port',
+        nodeId: node.id,
+        name: node.name,
+        destinations: (node.destinations || []).slice(),
+      };
+    }
+    if (node.type === 'airport') {
+      const target = BOARD.NODES[node.flyTo];
+      return {
+        type: 'airport',
+        nodeId: node.id,
+        name: node.name,
+        flyTo: node.flyTo,
+        flyToName: target ? target.name : node.flyTo,
+      };
+    }
+    if (node.type === 'island') {
+      return { type: 'island', nodeId: node.id, name: node.name };
     }
     if (node.type === 'jail') {
       return {
@@ -306,11 +496,20 @@
     }
     if (deck.draw.length === 0) {
       if (deck.discard.length === 0) {
-        throw new Error(`Deck is empty: ${deckName}`);
+        return null;
       }
-      deck.draw = shuffleInPlace(deck.discard.slice(), rng);
+      const rand = typeof rng === 'function' ? rng : Math.random;
+      const reshuffled = deck.discard.slice();
+      for (let i = reshuffled.length - 1; i > 0; i--) {
+        const j = Math.floor(rand() * (i + 1));
+        const tmp = reshuffled[i];
+        reshuffled[i] = reshuffled[j];
+        reshuffled[j] = tmp;
+      }
+      deck.draw = reshuffled;
       deck.discard = [];
     }
+
     const card = deck.draw.shift();
     deck.discard.push(card);
     return card;
@@ -318,7 +517,11 @@
 
   function applyCard(state, card) {
     const player = getActivePlayer(state);
-    const effect = card.effect || {};
+    if (!player || !card || !card.effect) {
+      return { message: '' };
+    }
+
+    const { effect } = card;
 
     if (effect.type === 'cash') {
       if (effect.amount >= 0) {
@@ -387,6 +590,10 @@
       }
       player.prevNodeId = null;
       player.nodeId = targetId;
+      const targetNode = BOARD.NODES[targetId];
+      if (targetNode && targetNode.type === 'island') {
+        player.islandStay = targetId;
+      }
       state.stepsRemaining = 0;
       return {
         message: card.text,
@@ -397,10 +604,11 @@
     }
 
     if (effect.type === 'jail') {
-      player.prevNodeId = player.nodeId;
+      player.prevNodeId = null;
       player.nodeId = 'jail';
       player.inJail = true;
       player.jailTurns = 1;
+      player.islandStay = null;
       state.stepsRemaining = 0;
       return { message: card.text, movedTo: 'jail', ok: true };
     }
@@ -480,6 +688,7 @@
     player.bankrupt = true;
     player.inJail = false;
     player.jailTurns = 0;
+    player.islandStay = null;
     state.pendingDebt = null;
 
     const activePlayers = state.players.filter((p) => !p.bankrupt);
@@ -525,6 +734,11 @@
     payBailAndRoll,
     skipTurnInJail,
     stepOnce,
+    travelToIsland,
+    flyBetweenAirports,
+    spinIslandWheel,
+    applyWheelResult,
+    placeRoadblock,
     resolveLanding,
     buyProperty,
     upgradeProperty,

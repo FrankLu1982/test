@@ -1045,6 +1045,175 @@ body {
   }
 }
 
+/* ==========================================================================
+   新增功能樣式：航線、柵欄、道具欄、單骰/雙骰轉動特效、離島轉盤
+   ========================================================================== */
+
+.route-air {
+  stroke: #f59e0b;
+  stroke-width: 2.6;
+  stroke-dasharray: 8 6;
+  opacity: 0.9;
+}
+
+.dice-row {
+  perspective: 520px;
+}
+
+.die-face.is-rolling {
+  animation: dice-spin-tumble 0.72s cubic-bezier(0.25, 0.8, 0.35, 1) infinite;
+}
+
+@keyframes dice-spin-tumble {
+  0% {
+    transform: rotateZ(0deg) rotateX(0deg) rotateY(0deg) scale(1);
+  }
+  25% {
+    transform: rotateZ(95deg) rotateX(180deg) rotateY(70deg) scale(1.12);
+  }
+  50% {
+    transform: rotateZ(190deg) rotateX(360deg) rotateY(150deg) scale(1.06);
+  }
+  75% {
+    transform: rotateZ(285deg) rotateX(540deg) rotateY(240deg) scale(1.12);
+  }
+  100% {
+    transform: rotateZ(360deg) rotateX(720deg) rotateY(360deg) scale(1);
+  }
+}
+
+.item-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.buff-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #fff;
+  background: linear-gradient(135deg, #7c3aed, #6366f1);
+  box-shadow: 0 2px 6px rgba(124, 58, 237, 0.3);
+}
+
+.btn-item {
+  padding: 6px 10px;
+  font-size: 0.82rem;
+  border-radius: 9px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #1e293b;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.15s ease;
+}
+
+.btn-item:hover:not(:disabled) {
+  background: #e0f2fe;
+  border-color: #0ea5e9;
+  transform: translateY(-1px);
+}
+
+.btn-item:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.dice-choice-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 14px 0;
+}
+
+.dice-choice-btn {
+  font-size: 1.5rem;
+  font-weight: 800;
+  padding: 14px 0;
+  border-radius: 12px;
+  border: 2px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.dice-choice-btn:hover {
+  border-color: #0284c7;
+  background: #e0f2fe;
+  transform: translateY(-2px);
+}
+
+.wheel-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 10px 0 14px;
+}
+
+.wheel-container {
+  position: relative;
+  width: 264px;
+  height: 264px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.wheel-pointer {
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 0;
+  height: 0;
+  border-left: 12px solid transparent;
+  border-right: 12px solid transparent;
+  border-top: 22px solid #dc2626;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35));
+  z-index: 3;
+}
+
+.wheel-svg {
+  width: 256px;
+  height: 256px;
+  border-radius: 50%;
+  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.28);
+  transition: transform 3.4s cubic-bezier(0.15, 0.72, 0.12, 1);
+}
+
+.wheel-result-box {
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: #f0f9ff;
+  border: 1px solid #bae6fd;
+  color: #0c4a6e;
+  font-weight: 700;
+  text-align: center;
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.player-items-mini {
+  font-size: 0.74rem;
+  color: #475569;
+  margin-top: 3px;
+}
+
+.roadblock-badge {
+  pointer-events: none;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.45));
+}
+
 </style>
 </head>
 <body>
@@ -1427,6 +1596,22 @@ body {
     "jail": {
       "x": 542.7,
       "y": 113.3
+    },
+    "keelung_port": {
+      "x": 706.0,
+      "y": 118.0
+    },
+    "taipei_airport": {
+      "x": 584.0,
+      "y": 82.0
+    },
+    "kaohsiung_airport": {
+      "x": 366.0,
+      "y": 602.0
+    },
+    "chiayi_port": {
+      "x": 292.0,
+      "y": 506.0
     }
   }
 };
@@ -1448,6 +1633,8 @@ body {
 
   const LEVEL_LABELS = ['空地', '旅舍', '民宿', '飯店', '地標'];
 
+  // 6 mainland regions (19 purchasable counties/cities).
+  // Offshore islands (penghu, kinmen, lienchiang) are wheel-game zones with no purchasable land.
   const REGIONS = {
     north: {
       id: 'north',
@@ -1485,17 +1672,13 @@ body {
       color: '#6c78c9',
       counties: ['yilan', 'hualien', 'taitung'],
     },
-    islands: {
-      id: 'islands',
-      name: '澎金馬',
-      color: '#9b66b5',
-      counties: ['penghu', 'kinmen', 'lienchiang'],
-    },
   };
 
+  // 32 main-ring nodes (clockwise from start)
   const MAIN_RING = [
     'start',
     'keelung',
+    'keelung_port',
     'chance_1',
     'yilan',
     'hualien',
@@ -1505,8 +1688,10 @@ body {
     'pingtung',
     'rest',
     'kaohsiung',
+    'kaohsiung_airport',
     'tainan',
     'fate_2',
+    'chiayi_port',
     'chiayi_county',
     'chiayi_city',
     'yunlin',
@@ -1522,20 +1707,45 @@ body {
     'jail',
     'new_taipei',
     'taipei',
+    'taipei_airport',
   ];
 
   const NODES = {
-    // Special nodes (10)
+    // Special nodes (14)
     start: { id: 'start', name: '起點', type: 'start' },
+    keelung_port: {
+      id: 'keelung_port',
+      name: '基隆港',
+      type: 'port',
+      destinations: ['kinmen', 'lienchiang'],
+    },
     chance_1: { id: 'chance_1', name: '機會', type: 'chance' },
     fate_1: { id: 'fate_1', name: '命運', type: 'fate' },
     chance_2: { id: 'chance_2', name: '機會', type: 'chance' },
     rest: { id: 'rest', name: '墾丁休憩站', type: 'rest' },
+    kaohsiung_airport: {
+      id: 'kaohsiung_airport',
+      name: '高雄機場',
+      type: 'airport',
+      flyTo: 'taipei_airport',
+    },
     fate_2: { id: 'fate_2', name: '命運', type: 'fate' },
+    chiayi_port: {
+      id: 'chiayi_port',
+      name: '嘉義港',
+      type: 'port',
+      destinations: ['penghu'],
+    },
     tax_1: { id: 'tax_1', name: '綜合所得稅', type: 'tax', taxAmount: 1000 },
     chance_3: { id: 'chance_3', name: '機會', type: 'chance' },
     fate_3: { id: 'fate_3', name: '命運', type: 'fate' },
     jail: { id: 'jail', name: '留置所', type: 'jail' },
+    taipei_airport: {
+      id: 'taipei_airport',
+      name: '台北機場',
+      type: 'airport',
+      flyTo: 'kaohsiung_airport',
+    },
 
     // 北北基 (3)
     taipei: {
@@ -1720,40 +1930,35 @@ body {
       rents: [210, 550, 1050, 1700, 2600],
     },
 
-    // 澎金馬離島 (3)
+    // Offshore wheel-game islands (3, NO purchasable land)
     penghu: {
       id: 'penghu',
-      name: '澎湖縣',
-      type: 'property',
-      region: 'islands',
-      price: 1400,
-      upgradeCost: 800,
-      rents: [260, 680, 1300, 2100, 3100],
+      name: '澎湖',
+      type: 'island',
       isIsland: true,
+      returnTo: 'chiayi_port',
+      grandPrizeLabel: '自由選擇骰子點數道具',
     },
     kinmen: {
       id: 'kinmen',
-      name: '金門縣',
-      type: 'property',
-      region: 'islands',
-      price: 1300,
-      upgradeCost: 750,
-      rents: [240, 640, 1220, 1950, 2900],
+      name: '金門',
+      type: 'island',
       isIsland: true,
+      returnTo: 'keelung_port',
+      grandPrizeLabel: '擋路柵欄道具',
     },
     lienchiang: {
       id: 'lienchiang',
-      name: '連江縣',
-      type: 'property',
-      region: 'islands',
-      price: 1200,
-      upgradeCost: 700,
-      rents: [220, 600, 1150, 1850, 2750],
+      name: '馬祖',
+      type: 'island',
       isIsland: true,
+      returnTo: 'keelung_port',
+      grandPrizeLabel: '雙骰子持續五回合',
     },
   };
 
-  // Build directed/selectable edges from MAIN_RING plus inland branch and offshore sea/air links
+  // Walking edges (MAIN_RING + inland Nantou branch).
+  // Port/airport travel ONLY triggers when landing directly on those nodes (see TRAVEL_ROUTES).
   const EDGES = {};
   for (let i = 0; i < MAIN_RING.length; i++) {
     const from = MAIN_RING[i];
@@ -1786,48 +1991,99 @@ body {
     { to: 'hualien', cost: 0, label: '往花蓮縣', kind: 'branch' },
   ];
 
-  // Offshore sea/air routes (paid entry, free return)
-  EDGES.kaohsiung.push({
-    to: 'penghu',
-    cost: 200,
-    label: '搭船/機往澎湖縣',
-    kind: 'sea',
-  });
-  EDGES.chiayi_county.push({
-    to: 'penghu',
-    cost: 200,
-    label: '搭船/機往澎湖縣',
-    kind: 'sea',
-  });
-  EDGES.taichung.push({
-    to: 'kinmen',
-    cost: 300,
-    label: '搭機往金門縣',
-    kind: 'sea',
-  });
-  EDGES.new_taipei.push({
-    to: 'lienchiang',
-    cost: 300,
-    label: '搭船/機往連江縣',
-    kind: 'sea',
-  });
-
+  // Island return edges (used after spinning the wheel and finishing the 1-turn stay)
   EDGES.penghu = [
-    { to: 'kaohsiung', cost: 0, label: '返回高雄市', kind: 'sea' },
-    { to: 'chiayi_county', cost: 0, label: '返回嘉義縣', kind: 'sea' },
+    { to: 'chiayi_port', cost: 0, label: '返回嘉義港', kind: 'sea' },
   ];
   EDGES.kinmen = [
-    { to: 'taichung', cost: 0, label: '返回台中市', kind: 'sea' },
+    { to: 'keelung_port', cost: 0, label: '返回基隆港', kind: 'sea' },
   ];
   EDGES.lienchiang = [
-    { to: 'new_taipei', cost: 0, label: '返回新北市', kind: 'sea' },
+    { to: 'keelung_port', cost: 0, label: '返回基隆港', kind: 'sea' },
   ];
+
+  // Visual & landing-triggered sea/air routes
+  const TRAVEL_ROUTES = [
+    { from: 'chiayi_port', to: 'penghu', kind: 'sea', cost: 0, label: '搭船前往澎湖（停留一回合轉轉盤）' },
+    { from: 'keelung_port', to: 'kinmen', kind: 'sea', cost: 0, label: '搭船前往金門（停留一回合轉轉盤）' },
+    { from: 'keelung_port', to: 'lienchiang', kind: 'sea', cost: 0, label: '搭船前往馬祖（停留一回合轉轉盤）' },
+    { from: 'taipei_airport', to: 'kaohsiung_airport', kind: 'air', cost: 0, label: '搭機飛往高雄機場' },
+    { from: 'kaohsiung_airport', to: 'taipei_airport', kind: 'air', cost: 0, label: '搭機飛往台北機場' },
+  ];
+
+  // Common small prizes/penalties shared by all 3 offshore island wheels
+  const COMMON_WHEEL_SEGMENTS = [
+    { id: 'plus_1000', label: '+$1,000', short: '+$1000', kind: 'cash', amount: 1000, color: '#2b9c7e', desc: '獲得觀光補助 $1,000！' },
+    { id: 'minus_500', label: '-$500', short: '-$500', kind: 'cash', amount: -500, color: '#d97706', desc: '海風吹壞裝備，支出 $500。' },
+    { id: 'plus_500', label: '+$500', short: '+$500', kind: 'cash', amount: 500, color: '#0ea5a4', desc: '獲得伴手禮獎金 $500！' },
+    { id: 'jail_1', label: '拘留一天', short: '拘留1天', kind: 'jail', color: '#dc2626', desc: '誤觸管制區，送入留置所拘留 1 回合！' },
+    { id: 'plus_800', label: '+$800', short: '+$800', kind: 'cash', amount: 800, color: '#3b82f6', desc: '漁港大豐收，獲得 $800！' },
+    { id: 'minus_800', label: '-$800', short: '-$800', kind: 'cash', amount: -800, color: '#b45309', desc: '船班延誤改簽，損失 $800。' },
+    { id: 'plus_200', label: '+$200', short: '+$200', kind: 'cash', amount: 200, color: '#10b981', desc: '順利返航，獲贈旅費補貼 $200！' },
+  ];
+
+  const ISLAND_WHEELS = {
+    penghu: {
+      islandId: 'penghu',
+      name: '澎湖幸運轉盤',
+      segments: [
+        {
+          id: 'grand_choose_dice',
+          label: '自選點數道具',
+          short: '🎯大獎',
+          kind: 'item',
+          item: 'chooseDice',
+          isGrand: true,
+          color: '#f59e0b',
+          desc: '抽中澎湖大獎！獲得「自由選擇骰子點數」道具 ×1。',
+        },
+        ...COMMON_WHEEL_SEGMENTS,
+      ],
+    },
+    kinmen: {
+      islandId: 'kinmen',
+      name: '金門幸運轉盤',
+      segments: [
+        {
+          id: 'grand_roadblock',
+          label: '擋路柵欄道具',
+          short: '🚧大獎',
+          kind: 'item',
+          item: 'roadblock',
+          isGrand: true,
+          color: '#e05a47',
+          desc: '抽中金門大獎！獲得「擋路柵欄」道具 ×1。',
+        },
+        ...COMMON_WHEEL_SEGMENTS,
+      ],
+    },
+    lienchiang: {
+      islandId: 'lienchiang',
+      name: '馬祖幸運轉盤',
+      segments: [
+        {
+          id: 'grand_double_dice',
+          label: '雙骰子五回合',
+          short: '🎲大獎',
+          kind: 'buff',
+          buff: 'doubleDice',
+          turns: 5,
+          isGrand: true,
+          color: '#7c3aed',
+          desc: '抽中馬祖大獎！獲得「雙骰子」效果持續 5 回合。',
+        },
+        ...COMMON_WHEEL_SEGMENTS,
+      ],
+    },
+  };
 
   const BOARD = {
     REGIONS,
     NODES,
     MAIN_RING,
     EDGES,
+    TRAVEL_ROUTES,
+    ISLAND_WHEELS,
     LEVEL_LABELS,
   };
 
@@ -2141,6 +2397,12 @@ body {
       prevNodeId: null,
       inJail: false,
       jailTurns: 0,
+      islandStay: null,
+      doubleDiceTurns: 0,
+      items: {
+        chooseDice: 0,
+        roadblock: 0,
+      },
       bankrupt: false,
     }));
 
@@ -2172,6 +2434,7 @@ body {
       winnerId: null,
       players,
       properties,
+      roadblocks: {},
       decks: {
         chance: { draw: chanceCards, discard: [] },
         fate: { draw: fateCards, discard: [] },
@@ -2293,53 +2556,71 @@ body {
   const BOARD =
     (hasWindow && window.TaiwanMonopoly && window.TaiwanMonopoly.BOARD) ||
     (typeof require === 'function' ? require('../data/board.js') : null);
-  const CARDS =
-    (hasWindow && window.TaiwanMonopoly && window.TaiwanMonopoly.CARDS) ||
-    (typeof require === 'function' ? require('../data/cards.js') : null);
   const State =
     (hasWindow && window.TaiwanMonopoly && window.TaiwanMonopoly.State) ||
     (typeof require === 'function' ? require('./state.js') : null);
 
-  if (!BOARD || !CARDS || !State) {
-    throw new Error('BOARD, CARDS, and State must be loaded before js/engine.js');
+  if (!BOARD || !State) {
+    throw new Error('BOARD and State must be loaded before js/engine.js');
   }
 
   const { CONFIG } = State;
 
   function getActivePlayer(state) {
-    return state.players[state.activePlayerIndex];
+    if (!state || !Array.isArray(state.players)) return null;
+    return state.players[state.activePlayerIndex] || null;
   }
 
   function getPlayerById(state, playerId) {
+    if (!state || !playerId) return null;
     return state.players.find((p) => p.id === playerId) || null;
   }
 
-  function shuffleInPlace(arr, rng) {
+  function rollOneDie(rng) {
     const rand = typeof rng === 'function' ? rng : Math.random;
-    for (let i = arr.length - 1; i > 0; i--) {
-      const j = Math.floor(rand() * (i + 1));
-      const tmp = arr[i];
-      arr[i] = arr[j];
-      arr[j] = tmp;
-    }
-    return arr;
+    return Math.floor(rand() * 6) + 1;
   }
 
-  function rollDice(state, rng) {
-    const rand = typeof rng === 'function' ? rng : Math.random;
-    const die1 = Math.floor(rand() * 6) + 1;
-    const die2 = Math.floor(rand() * 6) + 1;
-    const total = die1 + die2;
+  function rollDice(state, rng, chosenValue) {
+    const player = getActivePlayer(state);
+    if (!player) return null;
 
-    state.lastDice = { die1, die2, total };
+    let die1;
+    let die2 = null;
+    let total;
+    let usedDouble = false;
+    let usedChoose = false;
+
+    if (
+      typeof chosenValue === 'number' &&
+      chosenValue >= 1 &&
+      chosenValue <= 6 &&
+      player.items &&
+      player.items.chooseDice > 0
+    ) {
+      player.items.chooseDice -= 1;
+      die1 = Math.floor(chosenValue);
+      total = die1;
+      usedChoose = true;
+    } else if (player.doubleDiceTurns > 0) {
+      die1 = rollOneDie(rng);
+      die2 = rollOneDie(rng);
+      total = die1 + die2;
+      player.doubleDiceTurns -= 1;
+      usedDouble = true;
+    } else {
+      die1 = rollOneDie(rng);
+      total = die1;
+    }
+
+    state.lastDice = { die1, die2, total, usedDouble, usedChoose };
     state.stepsRemaining = total;
     state.phase = 'MOVING';
 
-    // Doubles do NOT grant an extra turn (1 roll per turn).
-    return { die1, die2, total };
+    return { die1, die2, total, usedDouble, usedChoose };
   }
 
-  function payBailAndRoll(state, rng) {
+  function payBailAndRoll(state, rng, chosenValue) {
     const player = getActivePlayer(state);
     if (!player || !player.inJail) {
       return { ok: false };
@@ -2347,86 +2628,237 @@ body {
     if (player.cash < CONFIG.bailCost) {
       return { ok: false };
     }
+
     player.cash -= CONFIG.bailCost;
     player.inJail = false;
     player.jailTurns = 0;
 
-    const rolled = rollDice(state, rng);
-    return {
-      ok: true,
-      die1: rolled.die1,
-      die2: rolled.die2,
-      total: rolled.total,
-    };
+    const rolled = rollDice(state, rng, chosenValue);
+    return { ok: true, ...rolled };
   }
 
   function skipTurnInJail(state) {
     const player = getActivePlayer(state);
-    if (!player || !player.inJail) return;
+    if (!player) return;
 
-    player.jailTurns = Math.max(0, (player.jailTurns || 1) - 1);
-    if (player.jailTurns === 0) {
-      player.inJail = false;
-    }
+    player.inJail = false;
+    player.jailTurns = 0;
     state.stepsRemaining = 0;
+    state.lastDice = null;
     state.phase = 'ACTION';
   }
 
   function stepOnce(state, targetNodeId) {
     const player = getActivePlayer(state);
-    if (!player || state.stepsRemaining <= 0) {
+    if (!player) {
+      return { status: 'arrived', passedStart: false, farePaid: 0, hitRoadblock: false };
+    }
+
+    if (state.stepsRemaining <= 0) {
       state.phase = 'ACTION';
-      return { status: 'arrived', passedStart: false, farePaid: 0 };
+      return { status: 'arrived', passedStart: false, farePaid: 0, hitRoadblock: false };
     }
 
     const options = State.getAvailableNextEdges(state, player.id);
     if (options.length === 0) {
       state.stepsRemaining = 0;
       state.phase = 'ACTION';
-      return { status: 'arrived', passedStart: false, farePaid: 0 };
+      return { status: 'arrived', passedStart: false, farePaid: 0, hitRoadblock: false };
     }
 
-    let chosen = null;
+    let chosenEdge = null;
     if (targetNodeId) {
-      chosen = options.find((edge) => edge.to === targetNodeId) || null;
-      if (!chosen || !chosen.affordable) {
+      chosenEdge = options.find((opt) => opt.to === targetNodeId) || null;
+      if (!chosenEdge || !chosenEdge.affordable) {
         state.phase = 'WAITING_CHOICE';
-        return { status: 'choose', passedStart: false, farePaid: 0, options };
+        return {
+          status: 'choose',
+          passedStart: false,
+          farePaid: 0,
+          hitRoadblock: false,
+          options,
+        };
       }
     } else if (options.length > 1) {
       state.phase = 'WAITING_CHOICE';
-      return { status: 'choose', passedStart: false, farePaid: 0, options };
+      return {
+        status: 'choose',
+        passedStart: false,
+        farePaid: 0,
+        hitRoadblock: false,
+        options,
+      };
     } else {
-      chosen = options[0];
-      if (!chosen.affordable) {
+      chosenEdge = options[0];
+      if (!chosenEdge.affordable) {
         state.phase = 'WAITING_CHOICE';
-        return { status: 'choose', passedStart: false, farePaid: 0, options };
+        return {
+          status: 'choose',
+          passedStart: false,
+          farePaid: 0,
+          hitRoadblock: false,
+          options,
+        };
       }
     }
 
-    let farePaid = 0;
-    if (chosen.cost > 0) {
-      player.cash -= chosen.cost;
-      farePaid = chosen.cost;
+    const farePaid = chosenEdge.cost || 0;
+    if (farePaid > 0) {
+      player.cash -= farePaid;
     }
 
     player.prevNodeId = player.nodeId;
-    player.nodeId = chosen.to;
+    player.nodeId = chosenEdge.to;
     state.stepsRemaining -= 1;
 
     let passedStart = false;
-    if (chosen.to === 'start') {
+    if (chosenEdge.to === 'start') {
       player.cash += CONFIG.startSalary;
       passedStart = true;
     }
 
+    // Roadblock stops any player entering this node
+    if (state.roadblocks && state.roadblocks[chosenEdge.to]) {
+      const blockedBy = state.roadblocks[chosenEdge.to];
+      delete state.roadblocks[chosenEdge.to];
+      state.stepsRemaining = 0;
+      state.phase = 'ACTION';
+      return {
+        status: 'arrived',
+        passedStart,
+        farePaid,
+        hitRoadblock: true,
+        blockedBy,
+      };
+    }
+
     if (state.stepsRemaining === 0) {
       state.phase = 'ACTION';
-      return { status: 'arrived', passedStart, farePaid };
+      return { status: 'arrived', passedStart, farePaid, hitRoadblock: false };
     }
 
     state.phase = 'MOVING';
-    return { status: 'moved', passedStart, farePaid };
+    return { status: 'moved', passedStart, farePaid, hitRoadblock: false };
+  }
+
+  function travelToIsland(state, islandId) {
+    const player = getActivePlayer(state);
+    const islandNode = BOARD.NODES[islandId];
+    if (!player || !islandNode || islandNode.type !== 'island') {
+      return { ok: false };
+    }
+    player.prevNodeId = null;
+    player.nodeId = islandId;
+    player.islandStay = islandId;
+    state.stepsRemaining = 0;
+    state.phase = 'ACTION';
+    return { ok: true, islandId };
+  }
+
+  function flyBetweenAirports(state) {
+    const player = getActivePlayer(state);
+    if (!player) return { ok: false };
+    const node = BOARD.NODES[player.nodeId];
+    if (!node || node.type !== 'airport' || !node.flyTo) {
+      return { ok: false };
+    }
+    const targetId = node.flyTo;
+    player.prevNodeId = null;
+    player.nodeId = targetId;
+    state.stepsRemaining = 0;
+    state.phase = 'ACTION';
+    return { ok: true, targetId };
+  }
+
+  function spinIslandWheel(state, islandId, rng) {
+    const wheel = BOARD.ISLAND_WHEELS && BOARD.ISLAND_WHEELS[islandId];
+    if (!wheel || !Array.isArray(wheel.segments) || wheel.segments.length === 0) {
+      throw new Error(`Unknown island wheel: ${islandId}`);
+    }
+    const rand = typeof rng === 'function' ? rng : Math.random;
+    const segmentIndex = Math.floor(rand() * wheel.segments.length);
+    return {
+      segmentIndex,
+      segment: wheel.segments[segmentIndex],
+    };
+  }
+
+  function applyWheelResult(state, islandId, segment) {
+    const player = getActivePlayer(state);
+    if (!player || !segment) return { ok: false };
+
+    let ok = true;
+    let pendingDebt = null;
+    let sentToJail = false;
+
+    if (segment.kind === 'cash') {
+      if (segment.amount >= 0) {
+        player.cash += segment.amount;
+      } else {
+        const settlement = settleDebtOrBankrupt(state, -segment.amount, null);
+        ok = settlement.ok;
+        pendingDebt = settlement.pendingDebt || null;
+      }
+    } else if (segment.kind === 'jail') {
+      player.prevNodeId = null;
+      player.nodeId = 'jail';
+      player.inJail = true;
+      player.jailTurns = 1;
+      sentToJail = true;
+    } else if (segment.kind === 'item') {
+      if (!player.items) {
+        player.items = { chooseDice: 0, roadblock: 0 };
+      }
+      if (segment.item === 'chooseDice') {
+        player.items.chooseDice += 1;
+      } else if (segment.item === 'roadblock') {
+        player.items.roadblock += 1;
+      }
+    } else if (segment.kind === 'buff' && segment.buff === 'doubleDice') {
+      const turns = typeof segment.turns === 'number' ? segment.turns : 5;
+      player.doubleDiceTurns = (player.doubleDiceTurns || 0) + turns;
+    }
+
+    // Finish the 1-turn stay and return to departure port unless detained
+    player.islandStay = null;
+    let returnedTo = null;
+    if (!sentToJail) {
+      const islandNode = BOARD.NODES[islandId];
+      if (islandNode && islandNode.returnTo) {
+        player.prevNodeId = null;
+        player.nodeId = islandNode.returnTo;
+        returnedTo = islandNode.returnTo;
+      }
+    }
+
+    return {
+      ok,
+      pendingDebt,
+      sentToJail,
+      returnedTo,
+      desc: segment.desc || segment.label,
+    };
+  }
+
+  function placeRoadblock(state, nodeId) {
+    const player = getActivePlayer(state);
+    const node = BOARD.NODES[nodeId];
+    if (!player || !node || node.type === 'island') {
+      return { ok: false };
+    }
+    if (!player.items || player.items.roadblock <= 0) {
+      return { ok: false };
+    }
+    if (!state.roadblocks) {
+      state.roadblocks = {};
+    }
+    if (state.roadblocks[nodeId]) {
+      return { ok: false };
+    }
+
+    player.items.roadblock -= 1;
+    state.roadblocks[nodeId] = player.id;
+    return { ok: true, nodeId };
   }
 
   function settleDebtOrBankrupt(state, amount, creditorId, recipients) {
@@ -2434,9 +2866,10 @@ body {
     if (!player) return { ok: false };
     if (amount <= 0) return { ok: true };
 
-    const validRecipients = Array.isArray(recipients) && recipients.length > 0
-      ? recipients.filter((r) => r && r.playerId && r.amount > 0)
-      : null;
+    const validRecipients =
+      Array.isArray(recipients) && recipients.length > 0
+        ? recipients.filter((r) => r && r.playerId && r.amount > 0)
+        : null;
 
     if (player.cash >= amount) {
       player.cash -= amount;
@@ -2475,11 +2908,31 @@ body {
     const node = BOARD.NODES[player.nodeId];
 
     if (node.type === 'start') {
-      // Salary is already granted once when entering 'start' in stepOnce or applyCard.
       return { type: 'start', nodeId: node.id, name: node.name };
     }
     if (node.type === 'rest') {
       return { type: 'rest', nodeId: node.id, name: node.name };
+    }
+    if (node.type === 'port') {
+      return {
+        type: 'port',
+        nodeId: node.id,
+        name: node.name,
+        destinations: (node.destinations || []).slice(),
+      };
+    }
+    if (node.type === 'airport') {
+      const target = BOARD.NODES[node.flyTo];
+      return {
+        type: 'airport',
+        nodeId: node.id,
+        name: node.name,
+        flyTo: node.flyTo,
+        flyToName: target ? target.name : node.flyTo,
+      };
+    }
+    if (node.type === 'island') {
+      return { type: 'island', nodeId: node.id, name: node.name };
     }
     if (node.type === 'jail') {
       return {
@@ -2594,11 +3047,20 @@ body {
     }
     if (deck.draw.length === 0) {
       if (deck.discard.length === 0) {
-        throw new Error(`Deck is empty: ${deckName}`);
+        return null;
       }
-      deck.draw = shuffleInPlace(deck.discard.slice(), rng);
+      const rand = typeof rng === 'function' ? rng : Math.random;
+      const reshuffled = deck.discard.slice();
+      for (let i = reshuffled.length - 1; i > 0; i--) {
+        const j = Math.floor(rand() * (i + 1));
+        const tmp = reshuffled[i];
+        reshuffled[i] = reshuffled[j];
+        reshuffled[j] = tmp;
+      }
+      deck.draw = reshuffled;
       deck.discard = [];
     }
+
     const card = deck.draw.shift();
     deck.discard.push(card);
     return card;
@@ -2606,7 +3068,11 @@ body {
 
   function applyCard(state, card) {
     const player = getActivePlayer(state);
-    const effect = card.effect || {};
+    if (!player || !card || !card.effect) {
+      return { message: '' };
+    }
+
+    const { effect } = card;
 
     if (effect.type === 'cash') {
       if (effect.amount >= 0) {
@@ -2675,6 +3141,10 @@ body {
       }
       player.prevNodeId = null;
       player.nodeId = targetId;
+      const targetNode = BOARD.NODES[targetId];
+      if (targetNode && targetNode.type === 'island') {
+        player.islandStay = targetId;
+      }
       state.stepsRemaining = 0;
       return {
         message: card.text,
@@ -2685,10 +3155,11 @@ body {
     }
 
     if (effect.type === 'jail') {
-      player.prevNodeId = player.nodeId;
+      player.prevNodeId = null;
       player.nodeId = 'jail';
       player.inJail = true;
       player.jailTurns = 1;
+      player.islandStay = null;
       state.stepsRemaining = 0;
       return { message: card.text, movedTo: 'jail', ok: true };
     }
@@ -2768,6 +3239,7 @@ body {
     player.bankrupt = true;
     player.inJail = false;
     player.jailTurns = 0;
+    player.islandStay = null;
     state.pendingDebt = null;
 
     const activePlayers = state.players.filter((p) => !p.bankrupt);
@@ -2813,6 +3285,11 @@ body {
     payBailAndRoll,
     skipTurnInJail,
     stepOnce,
+    travelToIsland,
+    flyBetweenAirports,
+    spinIslandWheel,
+    applyWheelResult,
+    placeRoadblock,
     resolveLanding,
     buyProperty,
     upgradeProperty,
@@ -2858,13 +3335,18 @@ body {
     tax: { fill: '#dc2626', text: '稅', label: '所得稅' },
     rest: { fill: '#0891b2', text: '休', label: '休憩站' },
     jail: { fill: '#475569', text: '獄', label: '留置所' },
+    port: { fill: '#0284c7', text: '港', label: null },
+    airport: { fill: '#ea580c', text: '機', label: null },
+    island: { fill: '#7c3aed', text: '輪', label: null },
   };
 
   // Manual label offsets (dx, dy) for crowded northern/central nodes to guarantee legibility
   const LABEL_OFFSETS = {
     start: { dx: 0, dy: -16 },
-    keelung: { dx: 26, dy: -6 },
+    keelung: { dx: 26, dy: -10 },
+    keelung_port: { dx: 30, dy: 4 },
     taipei: { dx: 28, dy: 4 },
+    taipei_airport: { dx: -30, dy: -14 },
     new_taipei: { dx: -24, dy: -14 },
     jail: { dx: -20, dy: -15 },
     taoyuan: { dx: -28, dy: -4 },
@@ -2879,10 +3361,12 @@ body {
     yunlin: { dx: -28, dy: 4 },
     tax_1: { dx: -22, dy: -4 },
     chiayi_city: { dx: 26, dy: -4 },
-    chiayi_county: { dx: -28, dy: 8 },
+    chiayi_county: { dx: -28, dy: 12 },
+    chiayi_port: { dx: -30, dy: -6 },
     fate_2: { dx: -20, dy: 4 },
     tainan: { dx: -28, dy: 4 },
-    kaohsiung: { dx: -28, dy: 4 },
+    kaohsiung_airport: { dx: -34, dy: -2 },
+    kaohsiung: { dx: -28, dy: 12 },
     pingtung: { dx: 28, dy: 4 },
     rest: { dx: 0, dy: 20 },
     chance_2: { dx: 22, dy: 4 },
@@ -3158,6 +3642,24 @@ body {
       }
     }
 
+    // Visual sea/air routes (landing-only port & airport connections)
+    const travelRoutes = BOARD.TRAVEL_ROUTES || [];
+    for (let i = 0; i < travelRoutes.length; i++) {
+      const tr = travelRoutes[i];
+      const fromCoord = coords[tr.from];
+      const toCoord = coords[tr.to];
+      if (!fromCoord || !toCoord) continue;
+      const pairKey = [tr.from, tr.to].sort().join('--');
+      if (seenPairs.has(pairKey)) continue;
+      seenPairs.add(pairKey);
+      const kindClass = tr.kind === 'air' ? 'route-air' : 'route-sea';
+      const line = svgEl('path', {
+        class: `route-line ${kindClass}`,
+        d: buildEdgePathD(fromCoord, toCoord, tr),
+      });
+      routesLayer.appendChild(line);
+    }
+
     // 3. Render nodes, labels, prices, level badges, monopoly crowns
     nodesLayer.innerHTML = '';
     const nodeIds = Object.keys(BOARD.NODES);
@@ -3282,8 +3784,20 @@ body {
           y: pos.y + offset.dy,
           'font-size': '10',
         });
-        label.textContent = style.label;
+        label.textContent = style.label || node.name;
         group.appendChild(label);
+      }
+
+      if (state && state.roadblocks && state.roadblocks[nodeId]) {
+        const rb = svgEl('text', {
+          class: 'roadblock-badge',
+          x: pos.x + 11,
+          y: pos.y - 9,
+          'font-size': '13',
+          'text-anchor': 'middle',
+        });
+        rb.textContent = '🚧';
+        group.appendChild(rb);
       }
 
       nodesLayer.appendChild(group);
@@ -3489,15 +4003,70 @@ body {
     // 1. Turn panel
     const turnPanel = document.getElementById('turn-panel');
     if (turnPanel && activePlayer) {
-      const dice = state.lastDice || { die1: '?', die2: '?', total: null };
+      const dice = state.lastDice || { die1: '?', die2: null, total: null, usedDouble: false };
+      const showTwoDice = Boolean(
+        dice.usedDouble ||
+          dice.die2 != null ||
+          (state.phase === 'READY' && !activePlayer.islandStay && activePlayer.doubleDiceTurns > 0)
+      );
       const rollingCls = flags.isRolling ? ' is-rolling' : '';
+      const die1Display =
+        flags.isRolling && flags.rollingDie1 != null ? flags.rollingDie1 : dice.die1;
+      const die2Display =
+        flags.isRolling && flags.rollingDie2 != null
+          ? flags.rollingDie2
+          : dice.die2 != null
+            ? dice.die2
+            : '?';
       const totalHtml =
-        dice.total != null
-          ? `<span class="dice-total">合計 ${dice.total} 點</span>`
+        dice.total != null && !flags.isRolling
+          ? `<span class="dice-total">前進 ${dice.total} 格</span>`
           : `<span class="dice-total">第 ${state.turnNumber} 回合</span>`;
 
+      const items = activePlayer.items || { chooseDice: 0, roadblock: 0 };
+      const buffHtml =
+        activePlayer.doubleDiceTurns > 0
+          ? `<span class="buff-badge">🎲 雙骰剩餘 ${activePlayer.doubleDiceTurns} 回合</span>`
+          : '';
+      const canUseChoose =
+        state.phase === 'READY' &&
+        !activePlayer.islandStay &&
+        !flags.isBusy &&
+        items.chooseDice > 0;
+      const canUseRoadblock =
+        (state.phase === 'READY' || state.phase === 'ACTION') &&
+        !flags.isBusy &&
+        items.roadblock > 0;
+
+      const itemsToolbarHtml =
+        buffHtml || items.chooseDice > 0 || items.roadblock > 0
+          ? `
+            <div class="item-toolbar">
+              ${buffHtml}
+              ${
+                items.chooseDice > 0
+                  ? `<button type="button" class="btn-item" data-action="use-choose-dice"${canUseChoose ? '' : ' disabled'}>🎯 自選點數 ×${items.chooseDice}</button>`
+                  : ''
+              }
+              ${
+                items.roadblock > 0
+                  ? `<button type="button" class="btn-item" data-action="use-roadblock"${canUseRoadblock ? '' : ' disabled'}>🚧 放柵欄 ×${items.roadblock}</button>`
+                  : ''
+              }
+            </div>
+          `
+          : '';
+
       let primaryActionHtml = '';
-      if (state.phase === 'READY' && activePlayer.inJail) {
+      if (state.phase === 'READY' && activePlayer.islandStay) {
+        const islandNode = BOARD.NODES[activePlayer.islandStay];
+        const islandName = islandNode ? islandNode.name : '離島';
+        primaryActionHtml = `
+          <button type="button" class="btn btn-primary btn-lg" data-action="spin-wheel"${flags.isBusy ? ' disabled' : ''}>
+            🎡 轉動${escapeHtml(islandName)}轉盤
+          </button>
+        `;
+      } else if (state.phase === 'READY' && activePlayer.inJail) {
         const canBail = activePlayer.cash >= State.CONFIG.bailCost;
         primaryActionHtml = `
           <button type="button" class="btn btn-primary" data-action="pay-bail"${canBail ? '' : ' disabled'}>
@@ -3510,7 +4079,7 @@ body {
       } else if (state.phase === 'READY') {
         primaryActionHtml = `
           <button type="button" class="btn btn-primary btn-lg" data-action="roll"${flags.isBusy ? ' disabled' : ''}>
-            🎲 擲骰子
+            🎲 擲骰子${activePlayer.doubleDiceTurns > 0 ? '（雙骰）' : ''}
           </button>
         `;
       } else if (state.phase === 'MOVING') {
@@ -3555,10 +4124,13 @@ body {
           </div>
         </div>
         <div class="dice-stage">
-          <span class="die-face${rollingCls}">${dice.die1}</span>
-          <span class="die-face${rollingCls}">${dice.die2}</span>
+          <div class="dice-row" style="display:flex;gap:8px;align-items:center;">
+            <span class="die-face${rollingCls}">${die1Display}</span>
+            ${showTwoDice ? `<span class="die-face${rollingCls}">${die2Display}</span>` : ''}
+          </div>
           ${totalHtml}
         </div>
+        ${itemsToolbarHtml}
         <div class="turn-actions">
           ${primaryActionHtml}
           <div class="turn-actions-row">
@@ -3575,6 +4147,9 @@ body {
         }
       };
       bind('[data-action="roll"]', cb.onRoll);
+      bind('[data-action="spin-wheel"]', cb.onSpinWheel);
+      bind('[data-action="use-choose-dice"]', cb.onUseChooseDice);
+      bind('[data-action="use-roadblock"]', cb.onUseRoadblock);
       bind('[data-action="pay-bail"]', cb.onPayBail);
       bind('[data-action="skip-jail"]', cb.onSkipJail);
       bind('[data-action="end-turn"]', cb.onEndTurn);
@@ -3599,6 +4174,18 @@ body {
           if (p.bankrupt) pills.push('<span class="player-status-pill">破產</span>');
           if (!p.bankrupt && p.inJail)
             pills.push('<span class="player-status-pill jail">留置中</span>');
+          if (!p.bankrupt && p.islandStay)
+            pills.push('<span class="player-status-pill" style="background:#ede9fe;color:#5b21b6;">離島停留</span>');
+
+          const pItems = p.items || { chooseDice: 0, roadblock: 0 };
+          const miniParts = [];
+          if (pItems.chooseDice > 0) miniParts.push(`🎯×${pItems.chooseDice}`);
+          if (pItems.roadblock > 0) miniParts.push(`🚧×${pItems.roadblock}`);
+          if (p.doubleDiceTurns > 0) miniParts.push(`🎲雙骰${p.doubleDiceTurns}回`);
+          const miniHtml =
+            miniParts.length > 0
+              ? `<div class="player-items-mini">${miniParts.join(' • ')}</div>`
+              : '';
 
           return `
             <div class="player-card${isActive ? ' is-active' : ''}${p.bankrupt ? ' is-bankrupt' : ''}">
@@ -3609,6 +4196,7 @@ body {
                   ${pills.join('')}
                 </div>
                 <div class="player-card-stats">地產 ${ownedCount} 處 • 總資產 ${formatMoney(netWorth)}</div>
+                ${miniHtml}
               </div>
               <div class="player-card-cash">${formatMoney(p.cash)}</div>
             </div>
@@ -4159,6 +4747,259 @@ body {
     }, 2600);
   }
 
+  function showPortModal(state, portNode, destinations, onBoard, onStay) {
+    const { BOARD } = getDeps();
+    const titleId = 'modal-title-port';
+    const destButtons = destinations
+      .map((destId) => {
+        const destNode = BOARD.NODES[destId];
+        const prizeHint = destNode && destNode.grandPrizeLabel ? `大獎：${destNode.grandPrizeLabel}` : '玩轉盤遊戲';
+        return `<button type="button" class="btn btn-primary" data-board="${escapeHtml(destId)}">🚢 前往${escapeHtml(destNode ? destNode.name : destId)}（${escapeHtml(prizeHint)}）</button>`;
+      })
+      .join('');
+
+    openModal(
+      titleId,
+      `
+        <h2 id="${titleId}" class="modal-title">⚓ ${escapeHtml(portNode.name)}</h2>
+        <p class="modal-desc">
+          你剛好停在 <strong>${escapeHtml(portNode.name)}</strong>！<br />
+          選擇搭船前往離島須在當地<strong>停留一回合</strong>並玩<strong>幸運轉盤</strong>，轉完後將自動返回港口。
+        </p>
+        <div class="junction-options" style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;">
+          ${destButtons}
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" data-action="stay">留在本島，不搭船</button>
+        </div>
+      `
+    );
+
+    const modal = document.getElementById('action-modal');
+    const boardBtns = modal.querySelectorAll('[data-board]');
+    for (let i = 0; i < boardBtns.length; i++) {
+      boardBtns[i].addEventListener('click', () => {
+        const id = boardBtns[i].getAttribute('data-board');
+        closeModal();
+        if (typeof onBoard === 'function') onBoard(id);
+      });
+    }
+    modal.querySelector('[data-action="stay"]').addEventListener('click', () => {
+      closeModal();
+      if (typeof onStay === 'function') onStay();
+    });
+  }
+
+  function showAirportModal(state, airportNode, flyToNode, onFly, onStay) {
+    const titleId = 'modal-title-airport';
+    openModal(
+      titleId,
+      `
+        <h2 id="${titleId}" class="modal-title">✈️ ${escapeHtml(airportNode.name)}</h2>
+        <p class="modal-desc">
+          你剛好停在 <strong>${escapeHtml(airportNode.name)}</strong>！<br />
+          是否要立即搭機直飛 <strong>${escapeHtml(flyToNode ? flyToNode.name : '')}</strong>？
+        </p>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-primary" data-action="fly">✈️ 飛往${escapeHtml(flyToNode ? flyToNode.name : '')}</button>
+          <button type="button" class="btn btn-secondary" data-action="stay">留在原地</button>
+        </div>
+      `
+    );
+
+    const modal = document.getElementById('action-modal');
+    modal.querySelector('[data-action="fly"]').addEventListener('click', () => {
+      closeModal();
+      if (typeof onFly === 'function') onFly();
+    });
+    modal.querySelector('[data-action="stay"]').addEventListener('click', () => {
+      closeModal();
+      if (typeof onStay === 'function') onStay();
+    });
+  }
+
+  function showChooseDiceModal(onPick, onCancel) {
+    const titleId = 'modal-title-choose-dice';
+    const btns = [1, 2, 3, 4, 5, 6]
+      .map(
+        (n) =>
+          `<button type="button" class="dice-choice-btn" data-pick="${n}">${n}</button>`
+      )
+      .join('');
+    openModal(
+      titleId,
+      `
+        <h2 id="${titleId}" class="modal-title">🎯 自由選擇骰子點數</h2>
+        <p class="modal-desc">使用 1 個「自選點數」道具，選擇本回合要前進的步數（1–6）：</p>
+        <div class="dice-choice-grid">${btns}</div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" data-action="cancel">取消</button>
+        </div>
+      `,
+      { dismissible: true, onDismiss: onCancel }
+    );
+
+    const modal = document.getElementById('action-modal');
+    const pickBtns = modal.querySelectorAll('[data-pick]');
+    for (let i = 0; i < pickBtns.length; i++) {
+      pickBtns[i].addEventListener('click', () => {
+        const val = parseInt(pickBtns[i].getAttribute('data-pick'), 10);
+        closeModal();
+        if (typeof onPick === 'function') onPick(val);
+      });
+    }
+    modal.querySelector('[data-action="cancel"]').addEventListener('click', () => {
+      closeModal();
+      if (typeof onCancel === 'function') onCancel();
+    });
+  }
+
+  function showRoadblockModal(state, onPlace, onCancel) {
+    const { BOARD } = getDeps();
+    const titleId = 'modal-title-roadblock';
+    const activePlayer = state.players[state.activePlayerIndex];
+    const candidates = BOARD.MAIN_RING.concat(['nantou']).filter((id) => {
+      const node = BOARD.NODES[id];
+      if (!node || node.type === 'island') return false;
+      if (state.roadblocks && state.roadblocks[id]) return false;
+      if (activePlayer && activePlayer.nodeId === id) return false;
+      return true;
+    });
+
+    const optionsHtml = candidates
+      .map((id) => {
+        const node = BOARD.NODES[id];
+        return `<option value="${escapeHtml(id)}">${escapeHtml(node.name)}</option>`;
+      })
+      .join('');
+
+    openModal(
+      titleId,
+      `
+        <h2 id="${titleId}" class="modal-title">🚧 放置擋路柵欄</h2>
+        <p class="modal-desc">選擇一個地點放置擋路柵欄（任何玩家踏上該格會立刻停下並消耗柵欄）：</p>
+        <div style="margin:12px 0;">
+          <select id="roadblock-node-select" class="setup-select" style="width:100%;padding:10px;font-size:1rem;border-radius:10px;border:1px solid #cbd5e1;">
+            ${optionsHtml}
+          </select>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-primary" data-action="place">🚧 確定放置</button>
+          <button type="button" class="btn btn-secondary" data-action="cancel">取消</button>
+        </div>
+      `,
+      { dismissible: true, onDismiss: onCancel }
+    );
+
+    const modal = document.getElementById('action-modal');
+    modal.querySelector('[data-action="place"]').addEventListener('click', () => {
+      const sel = modal.querySelector('#roadblock-node-select');
+      const nodeId = sel ? sel.value : null;
+      closeModal();
+      if (nodeId && typeof onPlace === 'function') onPlace(nodeId);
+    });
+    modal.querySelector('[data-action="cancel"]').addEventListener('click', () => {
+      closeModal();
+      if (typeof onCancel === 'function') onCancel();
+    });
+  }
+
+  function showWheelModal(state, islandId, spinFn, onComplete) {
+    const { BOARD } = getDeps();
+    const wheel = BOARD.ISLAND_WHEELS && BOARD.ISLAND_WHEELS[islandId];
+    if (!wheel) return;
+
+    const segments = wheel.segments;
+    const count = segments.length;
+    const sliceAngle = 360 / count;
+    const cx = 130;
+    const cy = 130;
+    const r = 122;
+
+    const pathsHtml = segments
+      .map((seg, i) => {
+        const startDeg = -90 + i * sliceAngle;
+        const endDeg = startDeg + sliceAngle;
+        const startRad = (startDeg * Math.PI) / 180;
+        const endRad = (endDeg * Math.PI) / 180;
+        const x1 = cx + r * Math.cos(startRad);
+        const y1 = cy + r * Math.sin(startRad);
+        const x2 = cx + r * Math.cos(endRad);
+        const y2 = cy + r * Math.sin(endRad);
+        const largeArc = sliceAngle > 180 ? 1 : 0;
+        const d = `M ${cx} ${cy} L ${x1.toFixed(1)} ${y1.toFixed(1)} A ${r} ${r} 0 ${largeArc} 1 ${x2.toFixed(1)} ${y2.toFixed(1)} Z`;
+
+        const midDeg = startDeg + sliceAngle / 2;
+        const midRad = (midDeg * Math.PI) / 180;
+        const tx = cx + r * 0.65 * Math.cos(midRad);
+        const ty = cy + r * 0.65 * Math.sin(midRad);
+        const textRot = midDeg + 90;
+
+        return `
+          <path d="${d}" fill="${escapeHtml(seg.color)}" stroke="#ffffff" stroke-width="2" />
+          <text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" fill="#ffffff" font-size="11" font-weight="800" text-anchor="middle" dominant-baseline="middle" transform="rotate(${textRot.toFixed(1)} ${tx.toFixed(1)} ${ty.toFixed(1)})">${escapeHtml(seg.short)}</text>
+        `;
+      })
+      .join('');
+
+    const titleId = 'modal-title-wheel';
+    openModal(
+      titleId,
+      `
+        <h2 id="${titleId}" class="modal-title">🎡 ${escapeHtml(wheel.name)}</h2>
+        <p class="modal-desc">
+          大獎：<strong>${escapeHtml(segments[0].label)}</strong>！點擊「開始轉動」決定本回合獎懲，結束後返回港口。
+        </p>
+        <div class="wheel-stage">
+          <div class="wheel-container">
+            <div class="wheel-pointer" aria-hidden="true"></div>
+            <svg class="wheel-svg" id="island-wheel-svg" viewBox="0 0 260 260">
+              ${pathsHtml}
+              <circle cx="${cx}" cy="${cy}" r="18" fill="#ffffff" stroke="#0f172a" stroke-width="3" />
+              <text x="${cx}" y="${cy + 1}" text-anchor="middle" dominant-baseline="middle" font-size="13" font-weight="800" fill="#0f172a">GO</text>
+            </svg>
+          </div>
+          <div class="wheel-result-box" id="wheel-result-box">準備好就點擊下方按鈕轉動轉盤！</div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-primary btn-lg" data-action="spin">🎡 開始轉動</button>
+          <button type="button" class="btn btn-primary btn-lg hidden" data-action="confirm">確認並返回</button>
+        </div>
+      `
+    );
+
+    const modal = document.getElementById('action-modal');
+    const wheelSvg = modal.querySelector('#island-wheel-svg');
+    const resultBox = modal.querySelector('#wheel-result-box');
+    const spinBtn = modal.querySelector('[data-action="spin"]');
+    const confirmBtn = modal.querySelector('[data-action="confirm"]');
+    let chosenSegment = null;
+
+    spinBtn.addEventListener('click', () => {
+      spinBtn.disabled = true;
+      const result = spinFn();
+      chosenSegment = result.segment;
+      const centerAngle = result.segmentIndex * sliceAngle + sliceAngle / 2;
+      const targetAngle = 360 * 5 + (360 - centerAngle);
+      wheelSvg.style.transform = `rotate(${targetAngle}deg)`;
+      resultBox.textContent = '轉動中…';
+
+      setTimeout(() => {
+        resultBox.textContent = chosenSegment.desc || chosenSegment.label;
+        spinBtn.classList.add('hidden');
+        confirmBtn.classList.remove('hidden');
+        confirmBtn.focus();
+      }, 3450);
+    });
+
+    confirmBtn.addEventListener('click', () => {
+      closeModal();
+      if (typeof onComplete === 'function' && chosenSegment) {
+        onComplete(chosenSegment);
+      }
+    });
+  }
+
   const UI = {
     formatMoney,
     renderSetupRows,
@@ -4171,6 +5012,11 @@ body {
     closeModal,
     isModalOpen,
     showJunctionModal,
+    showPortModal,
+    showAirportModal,
+    showChooseDiceModal,
+    showRoadblockModal,
+    showWheelModal,
     showBuyModal,
     showUpgradeModal,
     showCardModal,
@@ -4197,12 +5043,16 @@ body {
 (function () {
   'use strict';
 
-  const STEP_MS = 220;
-  const ROLL_ANIM_MS = 420;
+  const STEP_MS = 1000;
+  const ROLL_ANIM_MS = 780;
+  const FLICKER_MS = 85;
 
   let state = null;
   let stepTimer = null;
   let rollTimer = null;
+  let rollFlickerTimer = null;
+  let rollingDie1 = null;
+  let rollingDie2 = null;
   let isRolling = false;
   let pendingJunctionOptions = null;
 
@@ -4219,6 +5069,12 @@ body {
       clearTimeout(rollTimer);
       rollTimer = null;
     }
+    if (rollFlickerTimer) {
+      clearInterval(rollFlickerTimer);
+      rollFlickerTimer = null;
+    }
+    rollingDie1 = null;
+    rollingDie2 = null;
     isRolling = false;
   }
 
@@ -4234,7 +5090,10 @@ body {
 
   function getSidebarCallbacks() {
     return {
-      onRoll: handleRoll,
+      onRoll: () => handleRoll(),
+      onSpinWheel: handleSpinWheel,
+      onUseChooseDice: handleUseChooseDice,
+      onUseRoadblock: handleUseRoadblock,
       onPayBail: handlePayBail,
       onSkipJail: handleSkipJail,
       onEndTurn: handleEndTurn,
@@ -4272,6 +5131,8 @@ body {
     UI.renderMap(state, opts);
     UI.renderSidebar(state, getSidebarCallbacks(), {
       isRolling,
+      rollingDie1,
+      rollingDie2,
       isBusy: isRolling || state.phase === 'MOVING',
     });
   }
@@ -4321,26 +5182,133 @@ body {
     UI.showToast(`輪到 ${getActivePlayer().name} 擲骰子！`);
   }
 
-  function handleRoll() {
-    const { Engine, UI } = getNS();
+  function formatRollLog(playerName, rolled) {
+    if (rolled.usedChoose) {
+      return `${playerName} 使用「自選點數」道具，指定前進 ${rolled.total} 點。`;
+    }
+    if (rolled.usedDouble) {
+      return `${playerName}（雙骰子）擲出 ${rolled.die1} + ${rolled.die2} = ${rolled.total} 點。`;
+    }
+    return `${playerName} 擲出 ${rolled.die1} 點。`;
+  }
+
+  function startRollAnimation(rolled, onDone) {
+    rollingDie1 = Math.floor(Math.random() * 6) + 1;
+    rollingDie2 = rolled.usedDouble ? Math.floor(Math.random() * 6) + 1 : null;
+    isRolling = true;
+    renderAll();
+
+    rollFlickerTimer = setInterval(() => {
+      rollingDie1 = Math.floor(Math.random() * 6) + 1;
+      rollingDie2 = rolled.usedDouble ? Math.floor(Math.random() * 6) + 1 : null;
+      const faces = document.querySelectorAll('#turn-panel .die-face');
+      if (faces[0]) faces[0].textContent = String(rollingDie1);
+      if (faces[1] && rollingDie2 != null) faces[1].textContent = String(rollingDie2);
+    }, FLICKER_MS);
+
+    rollTimer = setTimeout(() => {
+      if (rollFlickerTimer) {
+        clearInterval(rollFlickerTimer);
+        rollFlickerTimer = null;
+      }
+      rollTimer = null;
+      rollingDie1 = null;
+      rollingDie2 = null;
+      isRolling = false;
+      onDone();
+    }, ROLL_ANIM_MS);
+  }
+
+  function handleRoll(chosenValue) {
+    const { Engine } = getNS();
     if (!state || isRolling || state.phase !== 'READY') return;
 
     const player = getActivePlayer();
-    if (!player || player.inJail) return;
+    if (!player || player.inJail || player.islandStay) return;
 
-    isRolling = true;
-    const rolled = Engine.rollDice(state);
-    renderAll();
-
-    rollTimer = setTimeout(() => {
-      rollTimer = null;
-      isRolling = false;
-      addLog(
-        `${player.name} 擲出 ${rolled.die1} + ${rolled.die2} = ${rolled.total} 點。`
-      );
+    const rolled = Engine.rollDice(state, undefined, chosenValue);
+    startRollAnimation(rolled, () => {
+      addLog(formatRollLog(player.name, rolled));
       renderAll();
       runNextStep();
-    }, ROLL_ANIM_MS);
+    });
+  }
+
+  function handleUseChooseDice() {
+    const { UI } = getNS();
+    if (!state || isRolling || state.phase !== 'READY') return;
+    const player = getActivePlayer();
+    if (!player || player.islandStay || !player.items || player.items.chooseDice <= 0) {
+      return;
+    }
+    UI.showChooseDiceModal((val) => {
+      handleRoll(val);
+    });
+  }
+
+  function handleUseRoadblock() {
+    const { Engine, BOARD, UI } = getNS();
+    if (!state || isRolling) return;
+    if (state.phase !== 'READY' && state.phase !== 'ACTION') return;
+    const player = getActivePlayer();
+    if (!player || !player.items || player.items.roadblock <= 0) return;
+
+    UI.showRoadblockModal(state, (nodeId) => {
+      const res = Engine.placeRoadblock(state, nodeId);
+      if (res.ok) {
+        const name = BOARD.NODES[nodeId] ? BOARD.NODES[nodeId].name : nodeId;
+        UI.showToast(`已在「${name}」放置擋路柵欄！`, 'gain');
+        addLog(`${player.name} 在「${name}」放置了擋路柵欄 🚧。`);
+        renderAll();
+      }
+    });
+  }
+
+  function handleSpinWheel() {
+    const { Engine, BOARD, UI } = getNS();
+    if (!state || isRolling || state.phase !== 'READY') return;
+    const player = getActivePlayer();
+    if (!player || !player.islandStay) return;
+
+    const islandId = player.islandStay;
+    const islandNode = BOARD.NODES[islandId];
+    const islandName = islandNode ? islandNode.name : islandId;
+
+    UI.showWheelModal(
+      state,
+      islandId,
+      () => Engine.spinIslandWheel(state, islandId),
+      (segment) => {
+        const result = Engine.applyWheelResult(state, islandId, segment);
+        addLog(`${player.name} 在${islandName}轉盤抽中「${segment.label}」：${result.desc}`);
+        if (segment.kind === 'cash') {
+          UI.showToast(
+            `${segment.label}`,
+            segment.amount >= 0 ? 'gain' : 'loss'
+          );
+        } else {
+          UI.showToast(`抽中：${segment.label}`, segment.kind === 'jail' ? 'loss' : 'gain');
+        }
+
+        if (result.returnedTo) {
+          const portName = BOARD.NODES[result.returnedTo]
+            ? BOARD.NODES[result.returnedTo].name
+            : result.returnedTo;
+          addLog(`${player.name} 結束離島停留，返回${portName}。`);
+        } else if (result.sentToJail) {
+          addLog(`${player.name} 被送往留置所拘留 1 回合。`);
+        }
+
+        if (!result.ok && result.pendingDebt) {
+          renderAll();
+          openDebtIfPending();
+          return;
+        }
+
+        state.phase = 'ACTION';
+        renderAll();
+      }
+    );
   }
 
   function handlePayBail() {
@@ -4350,10 +5318,8 @@ body {
     const player = getActivePlayer();
     if (!player || !player.inJail) return;
 
-    isRolling = true;
     const result = Engine.payBailAndRoll(state);
     if (!result.ok) {
-      isRolling = false;
       UI.showToast('現金不足，無法保釋！', 'loss');
       renderAll();
       return;
@@ -4361,17 +5327,11 @@ body {
 
     UI.showToast(`支付保釋金 -${UI.formatMoney(State.CONFIG.bailCost)}`, 'loss');
     addLog(`${player.name} 支付保釋金 ${UI.formatMoney(State.CONFIG.bailCost)} 離開留置所。`);
-    renderAll();
-
-    rollTimer = setTimeout(() => {
-      rollTimer = null;
-      isRolling = false;
-      addLog(
-        `${player.name} 擲出 ${result.die1} + ${result.die2} = ${result.total} 點。`
-      );
+    startRollAnimation(result, () => {
+      addLog(formatRollLog(player.name, result));
       renderAll();
       runNextStep();
-    }, ROLL_ANIM_MS);
+    });
   }
 
   function handleSkipJail() {
@@ -4418,6 +5378,13 @@ body {
       addLog(
         `${player.name} 經過起點，領取獎金 ${UI.formatMoney(State.CONFIG.startSalary)}。`
       );
+    }
+
+    if (res.hitRoadblock) {
+      const blockedNode = BOARD.NODES[player.nodeId];
+      const blockedName = blockedNode ? blockedNode.name : player.nodeId;
+      UI.showToast(`🚧 撞上擋路柵欄！停在「${blockedName}」`, 'loss');
+      addLog(`${player.name} 在「${blockedName}」被擋路柵欄攔下！`);
     }
 
     renderAll({ movingPlayerId: player.id });
@@ -4671,6 +5638,63 @@ body {
       return;
     }
 
+    if (landing.type === 'port') {
+      const portNode = BOARD.NODES[landing.nodeId];
+      UI.showPortModal(
+        state,
+        portNode,
+        landing.destinations || [],
+        (destId) => {
+          const res = Engine.travelToIsland(state, destId);
+          if (res.ok) {
+            const destName = BOARD.NODES[destId] ? BOARD.NODES[destId].name : destId;
+            addLog(`${player.name} 從${landing.name}搭船前往${destName}，下回合停留轉動轉盤！`);
+            UI.showToast(`已抵達${destName}！下回合轉動轉盤`);
+          }
+          renderAll();
+        },
+        () => {
+          addLog(`${player.name} 留在${landing.name}，未搭船。`);
+          renderAll();
+        }
+      );
+      return;
+    }
+
+    if (landing.type === 'airport') {
+      const airportNode = BOARD.NODES[landing.nodeId];
+      const flyToNode = BOARD.NODES[landing.flyTo];
+      UI.showAirportModal(
+        state,
+        airportNode,
+        flyToNode,
+        () => {
+          const res = Engine.flyBetweenAirports(state);
+          if (res.ok) {
+            const destName = BOARD.NODES[res.targetId]
+              ? BOARD.NODES[res.targetId].name
+              : res.targetId;
+            addLog(`${player.name} 從${landing.name}搭機直飛${destName}！`);
+            UI.showToast(`✈️ 已飛抵${destName}！`);
+          }
+          renderAll();
+        },
+        () => {
+          addLog(`${player.name} 留在${landing.name}。`);
+          renderAll();
+        }
+      );
+      return;
+    }
+
+    if (landing.type === 'island') {
+      player.islandStay = landing.nodeId;
+      addLog(`${player.name} 抵達${landing.name}，下回合停留並轉動幸運轉盤！`);
+      UI.showToast(`已抵達${landing.name}！下回合轉動轉盤`);
+      renderAll();
+      return;
+    }
+
     if (landing.type === 'rest') {
       UI.showToast(`在${landing.name}悠閒休息！`);
       renderAll();
@@ -4690,14 +5714,21 @@ body {
   }
 
   function handleEndTurn() {
-    const { Engine, UI } = getNS();
+    const { Engine, BOARD, UI } = getNS();
     if (!state || isRolling || state.phase !== 'ACTION') return;
 
     Engine.nextTurn(state);
     const nextPlayer = getActivePlayer();
     if (nextPlayer) {
       addLog(`—— 第 ${state.turnNumber} 回合：輪到 ${nextPlayer.name} ——`);
-      UI.showToast(`輪到 ${nextPlayer.name} 擲骰子！`);
+      if (nextPlayer.islandStay) {
+        const islandName = BOARD.NODES[nextPlayer.islandStay]
+          ? BOARD.NODES[nextPlayer.islandStay].name
+          : nextPlayer.islandStay;
+        UI.showToast(`輪到 ${nextPlayer.name} 轉動${islandName}轉盤！`);
+      } else {
+        UI.showToast(`輪到 ${nextPlayer.name} 擲骰子！`);
+      }
     }
     renderAll();
   }

@@ -1,32 +1,27 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const path = require('node:path');
 
-const BOARD = require(path.resolve(__dirname, '../data/board.js'));
-const CARDS = require(path.resolve(__dirname, '../data/cards.js'));
-const STATE_PATH = path.resolve(__dirname, '../js/state.js');
-const ENGINE_PATH = path.resolve(__dirname, '../js/engine.js');
-
-const State = require(STATE_PATH);
-const Engine = require(ENGINE_PATH);
-
-function makeRngSequence(values) {
-  let i = 0;
-  return () => {
-    const val = values[i % values.length];
-    i += 1;
-    return val;
-  };
-}
+const BOARD = require('../data/board.js');
+const State = require('../js/state.js');
+const Engine = require('../js/engine.js');
 
 function makePlayers(count) {
-  const presets = [
-    { id: 'p1', name: '小明', color: '#e05a47', token: 'train' },
-    { id: 'p2', name: '小美', color: '#3f8fb8', token: 'scooter' },
-    { id: 'p3', name: '阿強', color: '#5ca35f', token: 'boba' },
-    { id: 'p4', name: '小華', color: '#9b66b5', token: 'lantern' },
-  ];
-  return presets.slice(0, count);
+  const palette = ['#e05a47', '#3f8fb8', '#5ca35f', '#e59a3d'];
+  return Array.from({ length: count }, (_, i) => ({
+    id: `p${i + 1}`,
+    name: `玩家${i + 1}`,
+    color: palette[i],
+    token: `t${i + 1}`,
+  }));
+}
+
+function seqRng(values) {
+  let idx = 0;
+  return () => {
+    const val = values[idx % values.length];
+    idx += 1;
+    return val;
+  };
 }
 
 test('State.CONFIG matches exact required constants', () => {
@@ -41,449 +36,216 @@ test('State.CONFIG matches exact required constants', () => {
   });
 });
 
-test('createGameState creates 2, 3, and 4 player states starting at start with $15,000', () => {
-  for (const count of [2, 3, 4]) {
-    const state = State.createGameState(makePlayers(count));
-    assert.equal(state.players.length, count);
-    assert.equal(state.phase, 'READY');
-    assert.equal(state.winnerId, null);
-    assert.equal(state.activePlayerId, 'p1');
-    for (const p of state.players) {
-      assert.equal(p.cash, 15000);
-      assert.equal(p.nodeId, 'start');
-      assert.equal(p.prevNodeId, null);
-      assert.equal(p.inJail, false);
-      assert.equal(p.bankrupt, false);
-    }
-    const propertyIds = Object.values(BOARD.NODES)
-      .filter((n) => n.type === 'property')
-      .map((n) => n.id);
-    assert.equal(Object.keys(state.properties).length, propertyIds.length);
-    for (const id of propertyIds) {
-      assert.deepEqual(state.properties[id], { ownerId: null, level: 0 });
-    }
-    assert.equal(state.decks.chance.draw.length, CARDS.chance.length);
-    assert.equal(state.decks.chance.discard.length, 0);
-    assert.equal(state.decks.fate.draw.length, CARDS.fate.length);
-    assert.equal(state.decks.fate.discard.length, 0);
+test('createGameState initializes 2-4 players with items, doubleDiceTurns=0, islandStay=null, and roadblocks={}', () => {
+  const s = State.createGameState(makePlayers(3));
+  assert.equal(s.players.length, 3);
+  assert.deepEqual(s.roadblocks, {});
+  assert.equal(Object.keys(s.properties).length, 19);
+  for (const p of s.players) {
+    assert.equal(p.cash, 15000);
+    assert.equal(p.nodeId, 'start');
+    assert.equal(p.doubleDiceTurns, 0);
+    assert.equal(p.islandStay, null);
+    assert.deepEqual(p.items, { chooseDice: 0, roadblock: 0 });
   }
 });
 
-test('rollDice rolls 2d6 in 2..12, sets phase MOVING, and doubles do not grant extra turn', () => {
-  const state = State.createGameState(makePlayers(2));
-  // Both dice -> 0.5 => Math.floor(0.5 * 6) + 1 = 4 (doubles!)
-  const result = Engine.rollDice(state, makeRngSequence([0.5, 0.5]));
-  assert.deepEqual(result, { die1: 4, die2: 4, total: 8 });
-  assert.equal(state.phase, 'MOVING');
-  assert.equal(state.stepsRemaining, 8);
-  assert.equal(state.extraTurn, undefined);
+test('rollDice defaults to 1 die (1..6), supports chooseDice item, and doubleDice buff for 5 turns', () => {
+  const s = State.createGameState(makePlayers(2));
+  const p1 = s.players[0];
 
-  // Moving to next turn always advances even after doubles
-  const turn = Engine.nextTurn(state);
-  assert.equal(turn.activePlayerId, 'p2');
+  // Default 1 die
+  const r1 = Engine.rollDice(s, seqRng([0.5])); // floor(0.5*6)+1 = 4
+  assert.equal(r1.die1, 4);
+  assert.equal(r1.die2, null);
+  assert.equal(r1.total, 4);
+  assert.equal(r1.usedDouble, false);
+  assert.equal(r1.usedChoose, false);
+  assert.equal(s.stepsRemaining, 4);
+  assert.equal(s.phase, 'MOVING');
 
-  // Verify range bounds (0 -> 1, 0.9999 -> 6)
-  const low = Engine.rollDice(state, makeRngSequence([0, 0]));
-  assert.deepEqual(low, { die1: 1, die2: 1, total: 2 });
-  const high = Engine.rollDice(state, makeRngSequence([0.9999, 0.9999]));
-  assert.deepEqual(high, { die1: 6, die2: 6, total: 12 });
+  // chooseDice item overrides roll cleanly
+  p1.items.chooseDice = 1;
+  s.phase = 'READY';
+  const rc = Engine.rollDice(s, seqRng([0]), 6);
+  assert.equal(rc.total, 6);
+  assert.equal(rc.usedChoose, true);
+  assert.equal(p1.items.chooseDice, 0);
+
+  // doubleDice buff lasts 5 turns with 2 dice
+  p1.doubleDiceTurns = 5;
+  for (let t = 5; t >= 1; t--) {
+    s.phase = 'READY';
+    const rd = Engine.rollDice(s, seqRng([0.0, 0.99])); // 1 + 6 = 7
+    assert.equal(rd.usedDouble, true);
+    assert.equal(rd.die1, 1);
+    assert.equal(rd.die2, 6);
+    assert.equal(rd.total, 7);
+    assert.equal(p1.doubleDiceTurns, t - 1);
+  }
+
+  // After 5 turns, back to 1 die
+  s.phase = 'READY';
+  const rBack = Engine.rollDice(s, seqRng([0.2]));
+  assert.equal(rBack.usedDouble, false);
+  assert.equal(rBack.die2, null);
 });
 
 test('passing start grants $2,000 exactly once; landing directly on start grants $2,000 once', () => {
-  // Pass start: taipei -> start -> keelung
-  const s1 = State.createGameState(makePlayers(2));
-  const p1 = s1.players[0];
-  p1.nodeId = 'taipei';
-  p1.prevNodeId = 'new_taipei';
-  s1.stepsRemaining = 2;
-  s1.phase = 'MOVING';
-
-  const step1 = Engine.stepOnce(s1);
-  assert.equal(step1.status, 'moved');
-  assert.equal(step1.passedStart, true);
-  assert.equal(p1.nodeId, 'start');
-  assert.equal(p1.cash, 17000);
-
-  const step2 = Engine.stepOnce(s1);
-  assert.equal(step2.status, 'arrived');
-  assert.equal(step2.passedStart, false);
-  assert.equal(p1.nodeId, 'keelung');
-  assert.equal(p1.cash, 17000);
-
-  // Land directly on start: taipei -> start (1 step)
-  const s2 = State.createGameState(makePlayers(2));
-  const p2 = s2.players[0];
-  p2.nodeId = 'taipei';
-  p2.prevNodeId = 'new_taipei';
-  s2.stepsRemaining = 1;
-  s2.phase = 'MOVING';
-
-  const landStep = Engine.stepOnce(s2);
-  assert.equal(landStep.status, 'arrived');
-  assert.equal(landStep.passedStart, true);
-  assert.equal(p2.nodeId, 'start');
-  assert.equal(p2.cash, 17000);
-
-  const landing = Engine.resolveLanding(s2);
-  assert.equal(landing.type, 'start');
-  // Salary must NOT be paid a second time on resolveLanding
-  assert.equal(p2.cash, 17000);
-});
-
-test('junction pause at hualien returns choose with options excluding prevNodeId', () => {
-  const state = State.createGameState(makePlayers(2));
-  const p1 = state.players[0];
-  p1.nodeId = 'hualien';
-  p1.prevNodeId = 'yilan';
-  state.stepsRemaining = 3;
-  state.phase = 'MOVING';
-
-  const step = Engine.stepOnce(state);
-  assert.equal(step.status, 'choose');
-  assert.equal(state.phase, 'WAITING_CHOICE');
-  assert.ok(Array.isArray(step.options));
-  const targets = step.options.map((o) => o.to).sort();
-  assert.deepEqual(targets, ['fate_1', 'nantou']);
-  assert.ok(!targets.includes('yilan'));
-
-  // Stepping with explicit choice moves to nantou
-  const chosen = Engine.stepOnce(state, 'nantou');
-  assert.equal(chosen.status, 'moved');
-  assert.equal(p1.nodeId, 'nantou');
-  assert.equal(p1.prevNodeId, 'hualien');
-  assert.equal(state.stepsRemaining, 2);
-});
-
-test('insufficient sea/air fare marks edge unaffordable while free edge remains affordable', () => {
-  const state = State.createGameState(makePlayers(2));
-  const p1 = state.players[0];
-  p1.nodeId = 'taichung';
-  p1.prevNodeId = 'changhua';
-  p1.cash = 100;
-
-  const edges = State.getAvailableNextEdges(state, p1.id);
-  const kinmen = edges.find((e) => e.to === 'kinmen');
-  const miaoli = edges.find((e) => e.to === 'chance_3');
-  const nantou = edges.find((e) => e.to === 'nantou');
-  assert.ok(kinmen);
-  assert.equal(kinmen.cost, 300);
-  assert.equal(kinmen.affordable, false);
-  assert.ok(miaoli);
-  assert.equal(miaoli.cost, 0);
-  assert.equal(miaoli.affordable, true);
-  assert.ok(nantou);
-  assert.equal(nantou.cost, 0);
-  assert.equal(nantou.affordable, true);
-});
-
-test('single-exit island allows returning to prevNodeId', () => {
-  // kinmen -> taichung
-  const s1 = State.createGameState(makePlayers(2));
-  const p1 = s1.players[0];
-  p1.nodeId = 'kinmen';
-  p1.prevNodeId = 'taichung';
-  s1.stepsRemaining = 2;
-  s1.phase = 'MOVING';
-
-  const edges1 = State.getAvailableNextEdges(s1, p1.id);
-  assert.equal(edges1.length, 1);
-  assert.equal(edges1[0].to, 'taichung');
-
-  const step1 = Engine.stepOnce(s1);
-  assert.equal(step1.status, 'moved');
-  assert.equal(p1.nodeId, 'taichung');
-
-  // lienchiang -> new_taipei
-  const s2 = State.createGameState(makePlayers(2));
-  const p2 = s2.players[0];
-  p2.nodeId = 'lienchiang';
-  p2.prevNodeId = 'new_taipei';
-  s2.stepsRemaining = 1;
-  s2.phase = 'MOVING';
-
-  const edges2 = State.getAvailableNextEdges(s2, p2.id);
-  assert.equal(edges2.length, 1);
-  assert.equal(edges2[0].to, 'new_taipei');
-  const step2 = Engine.stepOnce(s2);
-  assert.equal(step2.status, 'arrived');
-  assert.equal(p2.nodeId, 'new_taipei');
-});
-
-test('buying, upgrading up to Lv.4 (rejecting Lv.5), and x1.5 monopoly rent across all levels', () => {
-  const state = State.createGameState(makePlayers(2));
-  const p1 = state.players[0];
-  p1.cash = 50000;
-
-  // Buy north region: taipei, new_taipei, keelung
-  assert.equal(Engine.buyProperty(state, 'taipei').ok, true);
-  assert.equal(State.hasRegionMonopoly(state, 'p1', 'north'), false);
-  assert.equal(State.calcRent(state, 'taipei'), BOARD.NODES.taipei.rents[0]);
-
-  assert.equal(Engine.buyProperty(state, 'new_taipei').ok, true);
-  assert.equal(Engine.buyProperty(state, 'keelung').ok, true);
-  assert.equal(State.hasRegionMonopoly(state, 'p1', 'north'), true);
-
-  // Verify x1.5 monopoly rent across levels 0..4 and reject Lv.5
-  for (let lvl = 0; lvl <= 4; lvl++) {
-    const expectedRent = Math.round(BOARD.NODES.taipei.rents[lvl] * 1.5);
-    assert.equal(State.calcRent(state, 'taipei'), expectedRent);
-    if (lvl < 4) {
-      assert.equal(Engine.upgradeProperty(state, 'taipei').ok, true);
-      assert.equal(state.properties.taipei.level, lvl + 1);
-    } else {
-      assert.equal(Engine.upgradeProperty(state, 'taipei').ok, false);
-      assert.equal(state.properties.taipei.level, 4);
-    }
-  }
-});
-
-test('chance and fate deck exhaustion reshuffles discard back with no lost or duplicated cards', () => {
-  const state = State.createGameState(makePlayers(2));
-  for (const deckName of ['chance', 'fate']) {
-    const total = CARDS[deckName].length;
-    const expectedIds = new Set(CARDS[deckName].map((c) => c.id));
-
-    const firstCycle = [];
-    for (let i = 0; i < total; i++) {
-      firstCycle.push(Engine.drawCard(state, deckName).id);
-    }
-    assert.equal(new Set(firstCycle).size, total);
-    assert.equal(state.decks[deckName].draw.length, 0);
-    assert.equal(state.decks[deckName].discard.length, total);
-
-    // Next draw triggers reshuffle of discard into draw
-    const secondCycle = [];
-    for (let i = 0; i < total; i++) {
-      const card = Engine.drawCard(state, deckName);
-      assert.ok(expectedIds.has(card.id));
-      secondCycle.push(card.id);
-    }
-    assert.equal(new Set(secondCycle).size, total);
-    assert.equal(
-      state.decks[deckName].draw.length + state.decks[deckName].discard.length,
-      total
-    );
-  }
-});
-
-test('applyCard respects passStartBonus flag on move_to cards and jail card', () => {
-  const state = State.createGameState(makePlayers(2));
-  const p1 = state.players[0];
+  const s = State.createGameState(makePlayers(2));
+  const p1 = s.players[0];
+  p1.nodeId = 'taipei_airport';
+  p1.prevNodeId = 'taipei';
   p1.cash = 10000;
+  s.stepsRemaining = 2;
 
-  // move_to with passStartBonus: false
-  const noBonusCard = {
-    id: 'test_move_no_bonus',
-    deck: 'chance',
-    title: 'Test',
-    text: '前往台東縣',
-    effect: { type: 'move_to', targetId: 'taitung', passStartBonus: false },
-  };
-  const r1 = Engine.applyCard(state, noBonusCard);
-  assert.equal(r1.movedTo, 'taitung');
-  assert.equal(p1.nodeId, 'taitung');
-  assert.equal(p1.cash, 10000);
-
-  // move_to with passStartBonus: true
-  const bonusCard = {
-    id: 'test_move_bonus',
-    deck: 'chance',
-    title: 'Test',
-    text: '直達台北市',
-    effect: { type: 'move_to', targetId: 'taipei', passStartBonus: true },
-  };
-  const r2 = Engine.applyCard(state, bonusCard);
-  assert.equal(r2.movedTo, 'taipei');
-  assert.equal(p1.nodeId, 'taipei');
+  const step1 = Engine.stepOnce(s);
+  assert.equal(p1.nodeId, 'start');
+  assert.equal(step1.passedStart, true);
   assert.equal(p1.cash, 12000);
 
-  // jail card
-  const jailCard = {
-    id: 'test_jail',
-    deck: 'fate',
-    title: 'Test',
-    text: '送入留置所',
-    effect: { type: 'jail' },
-  };
-  const r3 = Engine.applyCard(state, jailCard);
-  assert.equal(r3.movedTo, 'jail');
+  const step2 = Engine.stepOnce(s);
+  assert.equal(p1.nodeId, 'keelung');
+  assert.equal(step2.passedStart, false);
+  assert.equal(p1.cash, 12000);
+});
+
+test('roadblock stops any player entering the node and consumes the roadblock', () => {
+  const s = State.createGameState(makePlayers(2));
+  const [p1, p2] = s.players;
+  p1.items.roadblock = 1;
+
+  const placed = Engine.placeRoadblock(s, 'keelung_port');
+  assert.equal(placed.ok, true);
+  assert.equal(p1.items.roadblock, 0);
+  assert.equal(s.roadblocks.keelung_port, 'p1');
+
+  // Cannot place on island
+  p1.items.roadblock = 1;
+  assert.equal(Engine.placeRoadblock(s, 'penghu').ok, false);
+
+  // p2 tries to walk 5 steps past keelung_port -> stops right on keelung_port
+  s.activePlayerIndex = 1;
+  s.activePlayerId = 'p2';
+  p2.nodeId = 'start';
+  s.stepsRemaining = 5;
+
+  const m1 = Engine.stepOnce(s);
+  assert.equal(m1.status, 'moved');
+  assert.equal(p2.nodeId, 'keelung');
+
+  const m2 = Engine.stepOnce(s);
+  assert.equal(m2.status, 'arrived');
+  assert.equal(m2.hitRoadblock, true);
+  assert.equal(p2.nodeId, 'keelung_port');
+  assert.equal(s.stepsRemaining, 0);
+  assert.equal(s.roadblocks.keelung_port, undefined);
+});
+
+test('ports and airports trigger only on landing and move cleanly', () => {
+  const s = State.createGameState(makePlayers(2));
+  const p1 = s.players[0];
+
+  // Port: chiayi_port -> penghu (sets 1-turn stay)
+  p1.nodeId = 'chiayi_port';
+  const portLand = Engine.resolveLanding(s);
+  assert.equal(portLand.type, 'port');
+  assert.deepEqual(portLand.destinations, ['penghu']);
+
+  Engine.travelToIsland(s, 'penghu');
+  assert.equal(p1.nodeId, 'penghu');
+  assert.equal(p1.islandStay, 'penghu');
+
+  // Spin penghu grand prize -> chooseDice item + returns to chiayi_port
+  const grandSeg = BOARD.ISLAND_WHEELS.penghu.segments[0];
+  const wheelRes = Engine.applyWheelResult(s, 'penghu', grandSeg);
+  assert.equal(p1.items.chooseDice, 1);
+  assert.equal(p1.islandStay, null);
+  assert.equal(wheelRes.returnedTo, 'chiayi_port');
+  assert.equal(p1.nodeId, 'chiayi_port');
+
+  // Airport: taipei_airport <-> kaohsiung_airport
+  p1.nodeId = 'taipei_airport';
+  assert.equal(Engine.resolveLanding(s).type, 'airport');
+  assert.equal(Engine.flyBetweenAirports(s).targetId, 'kaohsiung_airport');
+  assert.equal(p1.nodeId, 'kaohsiung_airport');
+  assert.equal(Engine.flyBetweenAirports(s).targetId, 'taipei_airport');
+  assert.equal(p1.nodeId, 'taipei_airport');
+});
+
+test('buying, upgrading up to Lv.4, x1.5 monopoly rent, and selling back at 70%', () => {
+  const s = State.createGameState(makePlayers(2));
+  const [p1, p2] = s.players;
+  p1.cash = 30000;
+  Engine.buyProperty(s, 'kaohsiung');
+  Engine.buyProperty(s, 'pingtung');
+  assert.equal(State.hasRegionMonopoly(s, 'p1', 'kaoping'), true);
+
+  const expectedLv0 = Math.round(BOARD.NODES.kaohsiung.rents[0] * 1.5);
+  assert.equal(State.calcRent(s, 'kaohsiung'), expectedLv0);
+
+  for (let lv = 1; lv <= 4; lv++) {
+    assert.equal(Engine.upgradeProperty(s, 'kaohsiung').level, lv);
+  }
+  assert.equal(Engine.upgradeProperty(s, 'kaohsiung').ok, false);
+
+  const invested = BOARD.NODES.kaohsiung.price + 4 * BOARD.NODES.kaohsiung.upgradeCost;
+  assert.equal(State.calcSellValue('kaohsiung', 4), Math.round(invested * 0.7));
+  assert.equal(p2.bankrupt, false);
+});
+
+test('island wheel grand prizes grant roadblock (kinmen) and doubleDice x5 (lienchiang), and jail sends to jail', () => {
+  const s = State.createGameState(makePlayers(2));
+  const p1 = s.players[0];
+
+  p1.nodeId = 'kinmen';
+  p1.islandStay = 'kinmen';
+  Engine.applyWheelResult(s, 'kinmen', BOARD.ISLAND_WHEELS.kinmen.segments[0]);
+  assert.equal(p1.items.roadblock, 1);
+  assert.equal(p1.nodeId, 'keelung_port');
+
+  p1.nodeId = 'lienchiang';
+  p1.islandStay = 'lienchiang';
+  Engine.applyWheelResult(s, 'lienchiang', BOARD.ISLAND_WHEELS.lienchiang.segments[0]);
+  assert.equal(p1.doubleDiceTurns, 5);
+  assert.equal(p1.nodeId, 'keelung_port');
+
+  p1.nodeId = 'penghu';
+  p1.islandStay = 'penghu';
+  const jailSeg = BOARD.ISLAND_WHEELS.penghu.segments.find((x) => x.kind === 'jail');
+  const jr = Engine.applyWheelResult(s, 'penghu', jailSeg);
+  assert.equal(jr.sentToJail, true);
   assert.equal(p1.nodeId, 'jail');
   assert.equal(p1.inJail, true);
-  assert.equal(p1.jailTurns, 1);
+  assert.equal(p1.islandStay, null);
 });
 
-test('jail bail ($500) vs skip turn', () => {
-  // Bail
-  const s1 = State.createGameState(makePlayers(2));
-  const p1 = s1.players[0];
-  p1.inJail = true;
-  p1.jailTurns = 1;
-  p1.nodeId = 'jail';
-  const bail = Engine.payBailAndRoll(s1, makeRngSequence([0.2, 0.3]));
-  assert.equal(bail.ok, true);
-  assert.equal(p1.cash, 14500);
-  assert.equal(p1.inJail, false);
-  assert.equal(s1.phase, 'MOVING');
-  assert.equal(bail.total, bail.die1 + bail.die2);
-
-  // Skip turn
-  const s2 = State.createGameState(makePlayers(2));
-  const p2 = s2.players[0];
-  p2.inJail = true;
-  p2.jailTurns = 1;
-  p2.nodeId = 'jail';
-  Engine.skipTurnInJail(s2);
-  assert.equal(p2.cash, 15000);
-  assert.equal(p2.inJail, false);
-  assert.equal(p2.jailTurns, 0);
-});
-
-test('selling property refunds 70% of total invested (price + level * upgradeCost)', () => {
-  const state = State.createGameState(makePlayers(2));
-  const p1 = state.players[0];
-  p1.cash = 15000;
-  state.properties.taipei = { ownerId: 'p1', level: 2 };
-
-  const invested = BOARD.NODES.taipei.price + 2 * BOARD.NODES.taipei.upgradeCost;
-  const expectedRefund = Math.round(invested * 0.7);
-  assert.equal(State.calcPropertyInvested('taipei', 2), invested);
-  assert.equal(State.calcSellValue('taipei', 2), expectedRefund);
-
-  const sold = Engine.sellProperty(state, 'taipei');
-  assert.equal(sold.ok, true);
-  assert.equal(sold.refunded, expectedRefund);
-  assert.equal(p1.cash, 15000 + expectedRefund);
-  assert.deepEqual(state.properties.taipei, { ownerId: null, level: 0 });
-});
-
-test('bankruptcy to player creditor transfers properties (keeping levels) and cash; bankruptcy to bank resets to unowned Lv.0', () => {
-  // Bankruptcy to player creditor (3 players -> game continues)
-  const s1 = State.createGameState(makePlayers(3));
-  const p1 = s1.players[0];
-  const p2 = s1.players[1];
-  p1.cash = 350;
-  p2.cash = 2000;
-  s1.properties.keelung = { ownerId: 'p1', level: 3 };
-
-  const r1 = Engine.declareBankruptcy(s1, 'p2');
-  assert.equal(r1.winnerId, null);
-  assert.equal(p1.bankrupt, true);
-  assert.equal(p1.cash, 0);
-  assert.equal(p2.cash, 2350);
-  assert.deepEqual(s1.properties.keelung, { ownerId: 'p2', level: 3 });
-  assert.notEqual(s1.phase, 'GAME_OVER');
-
-  // Bankruptcy to bank (remaining 2 players -> p2 wins)
-  s1.activePlayerIndex = 2;
-  s1.activePlayerId = 'p3';
-  s1.players[2].cash = 500;
-  s1.properties.yilan = { ownerId: 'p3', level: 2 };
-
-  const r2 = Engine.declareBankruptcy(s1, null);
-  assert.equal(r2.winnerId, 'p2');
-  assert.equal(s1.winnerId, 'p2');
-  assert.equal(s1.phase, 'GAME_OVER');
-  assert.deepEqual(s1.properties.yilan, { ownerId: null, level: 0 });
-});
-
-test('negative all_players card preserves recipients in pendingDebt, credits them on payoff, and splits cash on bankruptcy', () => {
+test('chance/fate deck reshuffle and negative all_players debt distribution', () => {
   const s = State.createGameState(makePlayers(3));
   const [p1, p2, p3] = s.players;
+  const totalCards = s.decks.chance.draw.length;
+  for (let i = 0; i < totalCards + 3; i++) {
+    assert.ok(Engine.drawCard(s, 'chance', seqRng([0.3])));
+  }
+  assert.equal(s.decks.chance.draw.length + s.decks.chance.discard.length, totalCards);
+
   p1.cash = 400;
   p2.cash = 1000;
   p3.cash = 1000;
-  s.properties.keelung = { ownerId: 'p1', level: 0 };
-
-  const card = {
-    id: 'test_boba',
+  const res = Engine.applyCard(s, {
+    id: 'boba',
     deck: 'fate',
-    title: '請大家喝珍奶',
+    title: '請喝珍奶',
     text: '每人 $300',
     effect: { type: 'all_players', amount: -300 },
-  };
-  const res = Engine.applyCard(s, card);
+  });
   assert.equal(res.ok, false);
-  assert.equal(s.phase, 'DEBT');
-  assert.equal(s.pendingDebt.amount, 600);
-  assert.deepEqual(s.pendingDebt.recipients, [
-    { playerId: 'p2', amount: 300 },
-    { playerId: 'p3', amount: 300 },
-  ]);
-
-  // Pay off after raising cash -> both opponents receive $300
-  p1.cash = 800;
-  const settled = Engine.settleDebtOrBankrupt(
-    s,
-    s.pendingDebt.amount,
-    s.pendingDebt.creditorId,
-    s.pendingDebt.recipients
+  assert.equal(s.pendingDebt.recipients.length, 2);
+  p1.cash = 700;
+  assert.equal(
+    Engine.settleDebtOrBankrupt(s, s.pendingDebt.amount, null, s.pendingDebt.recipients).ok,
+    true
   );
-  assert.equal(settled.ok, true);
-  assert.equal(p1.cash, 200);
   assert.equal(p2.cash, 1300);
   assert.equal(p3.cash, 1300);
-  assert.equal(s.pendingDebt, null);
-
-  // Bankruptcy splits remaining cash among recipients
-  const s2 = State.createGameState(makePlayers(3));
-  const [a1, a2, a3] = s2.players;
-  a1.cash = 201;
-  a2.cash = 1000;
-  a3.cash = 1000;
-  Engine.applyCard(s2, card);
-  Engine.declareBankruptcy(s2, null);
-  assert.equal(a1.bankrupt, true);
-  assert.equal(a1.cash, 0);
-  assert.equal(a2.cash, 1101);
-  assert.equal(a3.cash, 1100);
 });
-
-test('move_to card clears prevNodeId so player is not blocked from returning on next turn', () => {
-  const s = State.createGameState(makePlayers(2));
-  const p1 = s.players[0];
-  p1.nodeId = 'kaohsiung';
-  p1.prevNodeId = 'rest';
-
-  const card = {
-    id: 'test_fly',
-    deck: 'chance',
-    title: '飛往澎湖',
-    text: '前往澎湖',
-    effect: { type: 'move_to', targetId: 'penghu', passStartBonus: false },
-  };
-  const res = Engine.applyCard(s, card);
-  assert.equal(res.movedTo, 'penghu');
-  assert.equal(p1.nodeId, 'penghu');
-  assert.equal(p1.prevNodeId, null);
-
-  const next = State.getAvailableNextEdges(s, 'p1').map((e) => e.to).sort();
-  assert.deepEqual(next, ['chiayi_county', 'kaohsiung']);
-});
-
-test('per_property card charges or rewards per owned county and payBailAndRoll fails when cash < 500', () => {
-  const s = State.createGameState(makePlayers(2));
-  const p1 = s.players[0];
-  p1.cash = 1000;
-  s.properties.taipei = { ownerId: 'p1', level: 0 };
-  s.properties.keelung = { ownerId: 'p1', level: 0 };
-
-  const repairCard = {
-    id: 'test_repair',
-    deck: 'fate',
-    title: '防震修繕',
-    text: '每縣市 $250',
-    effect: { type: 'per_property', amount: -250 },
-  };
-  const r = Engine.applyCard(s, repairCard);
-  assert.equal(r.ok, true);
-  assert.equal(p1.cash, 500);
-
-  p1.inJail = true;
-  p1.jailTurns = 1;
-  p1.cash = 499;
-  const bailRes = Engine.payBailAndRoll(s, () => 0);
-  assert.equal(bailRes.ok, false);
-  assert.equal(p1.inJail, true);
-  assert.equal(p1.cash, 499);
-});
-

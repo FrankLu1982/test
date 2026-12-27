@@ -1,12 +1,16 @@
 (function () {
   'use strict';
 
-  const STEP_MS = 220;
-  const ROLL_ANIM_MS = 420;
+  const STEP_MS = 1000;
+  const ROLL_ANIM_MS = 780;
+  const FLICKER_MS = 85;
 
   let state = null;
   let stepTimer = null;
   let rollTimer = null;
+  let rollFlickerTimer = null;
+  let rollingDie1 = null;
+  let rollingDie2 = null;
   let isRolling = false;
   let pendingJunctionOptions = null;
 
@@ -23,6 +27,12 @@
       clearTimeout(rollTimer);
       rollTimer = null;
     }
+    if (rollFlickerTimer) {
+      clearInterval(rollFlickerTimer);
+      rollFlickerTimer = null;
+    }
+    rollingDie1 = null;
+    rollingDie2 = null;
     isRolling = false;
   }
 
@@ -38,7 +48,10 @@
 
   function getSidebarCallbacks() {
     return {
-      onRoll: handleRoll,
+      onRoll: () => handleRoll(),
+      onSpinWheel: handleSpinWheel,
+      onUseChooseDice: handleUseChooseDice,
+      onUseRoadblock: handleUseRoadblock,
       onPayBail: handlePayBail,
       onSkipJail: handleSkipJail,
       onEndTurn: handleEndTurn,
@@ -76,6 +89,8 @@
     UI.renderMap(state, opts);
     UI.renderSidebar(state, getSidebarCallbacks(), {
       isRolling,
+      rollingDie1,
+      rollingDie2,
       isBusy: isRolling || state.phase === 'MOVING',
     });
   }
@@ -125,26 +140,133 @@
     UI.showToast(`輪到 ${getActivePlayer().name} 擲骰子！`);
   }
 
-  function handleRoll() {
-    const { Engine, UI } = getNS();
+  function formatRollLog(playerName, rolled) {
+    if (rolled.usedChoose) {
+      return `${playerName} 使用「自選點數」道具，指定前進 ${rolled.total} 點。`;
+    }
+    if (rolled.usedDouble) {
+      return `${playerName}（雙骰子）擲出 ${rolled.die1} + ${rolled.die2} = ${rolled.total} 點。`;
+    }
+    return `${playerName} 擲出 ${rolled.die1} 點。`;
+  }
+
+  function startRollAnimation(rolled, onDone) {
+    rollingDie1 = Math.floor(Math.random() * 6) + 1;
+    rollingDie2 = rolled.usedDouble ? Math.floor(Math.random() * 6) + 1 : null;
+    isRolling = true;
+    renderAll();
+
+    rollFlickerTimer = setInterval(() => {
+      rollingDie1 = Math.floor(Math.random() * 6) + 1;
+      rollingDie2 = rolled.usedDouble ? Math.floor(Math.random() * 6) + 1 : null;
+      const faces = document.querySelectorAll('#turn-panel .die-face');
+      if (faces[0]) faces[0].textContent = String(rollingDie1);
+      if (faces[1] && rollingDie2 != null) faces[1].textContent = String(rollingDie2);
+    }, FLICKER_MS);
+
+    rollTimer = setTimeout(() => {
+      if (rollFlickerTimer) {
+        clearInterval(rollFlickerTimer);
+        rollFlickerTimer = null;
+      }
+      rollTimer = null;
+      rollingDie1 = null;
+      rollingDie2 = null;
+      isRolling = false;
+      onDone();
+    }, ROLL_ANIM_MS);
+  }
+
+  function handleRoll(chosenValue) {
+    const { Engine } = getNS();
     if (!state || isRolling || state.phase !== 'READY') return;
 
     const player = getActivePlayer();
-    if (!player || player.inJail) return;
+    if (!player || player.inJail || player.islandStay) return;
 
-    isRolling = true;
-    const rolled = Engine.rollDice(state);
-    renderAll();
-
-    rollTimer = setTimeout(() => {
-      rollTimer = null;
-      isRolling = false;
-      addLog(
-        `${player.name} 擲出 ${rolled.die1} + ${rolled.die2} = ${rolled.total} 點。`
-      );
+    const rolled = Engine.rollDice(state, undefined, chosenValue);
+    startRollAnimation(rolled, () => {
+      addLog(formatRollLog(player.name, rolled));
       renderAll();
       runNextStep();
-    }, ROLL_ANIM_MS);
+    });
+  }
+
+  function handleUseChooseDice() {
+    const { UI } = getNS();
+    if (!state || isRolling || state.phase !== 'READY') return;
+    const player = getActivePlayer();
+    if (!player || player.islandStay || !player.items || player.items.chooseDice <= 0) {
+      return;
+    }
+    UI.showChooseDiceModal((val) => {
+      handleRoll(val);
+    });
+  }
+
+  function handleUseRoadblock() {
+    const { Engine, BOARD, UI } = getNS();
+    if (!state || isRolling) return;
+    if (state.phase !== 'READY' && state.phase !== 'ACTION') return;
+    const player = getActivePlayer();
+    if (!player || !player.items || player.items.roadblock <= 0) return;
+
+    UI.showRoadblockModal(state, (nodeId) => {
+      const res = Engine.placeRoadblock(state, nodeId);
+      if (res.ok) {
+        const name = BOARD.NODES[nodeId] ? BOARD.NODES[nodeId].name : nodeId;
+        UI.showToast(`已在「${name}」放置擋路柵欄！`, 'gain');
+        addLog(`${player.name} 在「${name}」放置了擋路柵欄 🚧。`);
+        renderAll();
+      }
+    });
+  }
+
+  function handleSpinWheel() {
+    const { Engine, BOARD, UI } = getNS();
+    if (!state || isRolling || state.phase !== 'READY') return;
+    const player = getActivePlayer();
+    if (!player || !player.islandStay) return;
+
+    const islandId = player.islandStay;
+    const islandNode = BOARD.NODES[islandId];
+    const islandName = islandNode ? islandNode.name : islandId;
+
+    UI.showWheelModal(
+      state,
+      islandId,
+      () => Engine.spinIslandWheel(state, islandId),
+      (segment) => {
+        const result = Engine.applyWheelResult(state, islandId, segment);
+        addLog(`${player.name} 在${islandName}轉盤抽中「${segment.label}」：${result.desc}`);
+        if (segment.kind === 'cash') {
+          UI.showToast(
+            `${segment.label}`,
+            segment.amount >= 0 ? 'gain' : 'loss'
+          );
+        } else {
+          UI.showToast(`抽中：${segment.label}`, segment.kind === 'jail' ? 'loss' : 'gain');
+        }
+
+        if (result.returnedTo) {
+          const portName = BOARD.NODES[result.returnedTo]
+            ? BOARD.NODES[result.returnedTo].name
+            : result.returnedTo;
+          addLog(`${player.name} 結束離島停留，返回${portName}。`);
+        } else if (result.sentToJail) {
+          addLog(`${player.name} 被送往留置所拘留 1 回合。`);
+        }
+
+        if (!result.ok && result.pendingDebt) {
+          renderAll();
+          openDebtIfPending();
+          return;
+        }
+
+        state.phase = 'ACTION';
+        renderAll();
+      }
+    );
   }
 
   function handlePayBail() {
@@ -154,10 +276,8 @@
     const player = getActivePlayer();
     if (!player || !player.inJail) return;
 
-    isRolling = true;
     const result = Engine.payBailAndRoll(state);
     if (!result.ok) {
-      isRolling = false;
       UI.showToast('現金不足，無法保釋！', 'loss');
       renderAll();
       return;
@@ -165,17 +285,11 @@
 
     UI.showToast(`支付保釋金 -${UI.formatMoney(State.CONFIG.bailCost)}`, 'loss');
     addLog(`${player.name} 支付保釋金 ${UI.formatMoney(State.CONFIG.bailCost)} 離開留置所。`);
-    renderAll();
-
-    rollTimer = setTimeout(() => {
-      rollTimer = null;
-      isRolling = false;
-      addLog(
-        `${player.name} 擲出 ${result.die1} + ${result.die2} = ${result.total} 點。`
-      );
+    startRollAnimation(result, () => {
+      addLog(formatRollLog(player.name, result));
       renderAll();
       runNextStep();
-    }, ROLL_ANIM_MS);
+    });
   }
 
   function handleSkipJail() {
@@ -222,6 +336,13 @@
       addLog(
         `${player.name} 經過起點，領取獎金 ${UI.formatMoney(State.CONFIG.startSalary)}。`
       );
+    }
+
+    if (res.hitRoadblock) {
+      const blockedNode = BOARD.NODES[player.nodeId];
+      const blockedName = blockedNode ? blockedNode.name : player.nodeId;
+      UI.showToast(`🚧 撞上擋路柵欄！停在「${blockedName}」`, 'loss');
+      addLog(`${player.name} 在「${blockedName}」被擋路柵欄攔下！`);
     }
 
     renderAll({ movingPlayerId: player.id });
@@ -475,6 +596,63 @@
       return;
     }
 
+    if (landing.type === 'port') {
+      const portNode = BOARD.NODES[landing.nodeId];
+      UI.showPortModal(
+        state,
+        portNode,
+        landing.destinations || [],
+        (destId) => {
+          const res = Engine.travelToIsland(state, destId);
+          if (res.ok) {
+            const destName = BOARD.NODES[destId] ? BOARD.NODES[destId].name : destId;
+            addLog(`${player.name} 從${landing.name}搭船前往${destName}，下回合停留轉動轉盤！`);
+            UI.showToast(`已抵達${destName}！下回合轉動轉盤`);
+          }
+          renderAll();
+        },
+        () => {
+          addLog(`${player.name} 留在${landing.name}，未搭船。`);
+          renderAll();
+        }
+      );
+      return;
+    }
+
+    if (landing.type === 'airport') {
+      const airportNode = BOARD.NODES[landing.nodeId];
+      const flyToNode = BOARD.NODES[landing.flyTo];
+      UI.showAirportModal(
+        state,
+        airportNode,
+        flyToNode,
+        () => {
+          const res = Engine.flyBetweenAirports(state);
+          if (res.ok) {
+            const destName = BOARD.NODES[res.targetId]
+              ? BOARD.NODES[res.targetId].name
+              : res.targetId;
+            addLog(`${player.name} 從${landing.name}搭機直飛${destName}！`);
+            UI.showToast(`✈️ 已飛抵${destName}！`);
+          }
+          renderAll();
+        },
+        () => {
+          addLog(`${player.name} 留在${landing.name}。`);
+          renderAll();
+        }
+      );
+      return;
+    }
+
+    if (landing.type === 'island') {
+      player.islandStay = landing.nodeId;
+      addLog(`${player.name} 抵達${landing.name}，下回合停留並轉動幸運轉盤！`);
+      UI.showToast(`已抵達${landing.name}！下回合轉動轉盤`);
+      renderAll();
+      return;
+    }
+
     if (landing.type === 'rest') {
       UI.showToast(`在${landing.name}悠閒休息！`);
       renderAll();
@@ -494,14 +672,21 @@
   }
 
   function handleEndTurn() {
-    const { Engine, UI } = getNS();
+    const { Engine, BOARD, UI } = getNS();
     if (!state || isRolling || state.phase !== 'ACTION') return;
 
     Engine.nextTurn(state);
     const nextPlayer = getActivePlayer();
     if (nextPlayer) {
       addLog(`—— 第 ${state.turnNumber} 回合：輪到 ${nextPlayer.name} ——`);
-      UI.showToast(`輪到 ${nextPlayer.name} 擲骰子！`);
+      if (nextPlayer.islandStay) {
+        const islandName = BOARD.NODES[nextPlayer.islandStay]
+          ? BOARD.NODES[nextPlayer.islandStay].name
+          : nextPlayer.islandStay;
+        UI.showToast(`輪到 ${nextPlayer.name} 轉動${islandName}轉盤！`);
+      } else {
+        UI.showToast(`輪到 ${nextPlayer.name} 擲骰子！`);
+      }
     }
     renderAll();
   }

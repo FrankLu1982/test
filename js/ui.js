@@ -20,13 +20,18 @@
     tax: { fill: '#dc2626', text: '稅', label: '所得稅' },
     rest: { fill: '#0891b2', text: '休', label: '休憩站' },
     jail: { fill: '#475569', text: '獄', label: '留置所' },
+    port: { fill: '#0284c7', text: '港', label: null },
+    airport: { fill: '#ea580c', text: '機', label: null },
+    island: { fill: '#7c3aed', text: '輪', label: null },
   };
 
   // Manual label offsets (dx, dy) for crowded northern/central nodes to guarantee legibility
   const LABEL_OFFSETS = {
     start: { dx: 0, dy: -16 },
-    keelung: { dx: 26, dy: -6 },
+    keelung: { dx: 26, dy: -10 },
+    keelung_port: { dx: 30, dy: 4 },
     taipei: { dx: 28, dy: 4 },
+    taipei_airport: { dx: -30, dy: -14 },
     new_taipei: { dx: -24, dy: -14 },
     jail: { dx: -20, dy: -15 },
     taoyuan: { dx: -28, dy: -4 },
@@ -41,10 +46,12 @@
     yunlin: { dx: -28, dy: 4 },
     tax_1: { dx: -22, dy: -4 },
     chiayi_city: { dx: 26, dy: -4 },
-    chiayi_county: { dx: -28, dy: 8 },
+    chiayi_county: { dx: -28, dy: 12 },
+    chiayi_port: { dx: -30, dy: -6 },
     fate_2: { dx: -20, dy: 4 },
     tainan: { dx: -28, dy: 4 },
-    kaohsiung: { dx: -28, dy: 4 },
+    kaohsiung_airport: { dx: -34, dy: -2 },
+    kaohsiung: { dx: -28, dy: 12 },
     pingtung: { dx: 28, dy: 4 },
     rest: { dx: 0, dy: 20 },
     chance_2: { dx: 22, dy: 4 },
@@ -320,6 +327,24 @@
       }
     }
 
+    // Visual sea/air routes (landing-only port & airport connections)
+    const travelRoutes = BOARD.TRAVEL_ROUTES || [];
+    for (let i = 0; i < travelRoutes.length; i++) {
+      const tr = travelRoutes[i];
+      const fromCoord = coords[tr.from];
+      const toCoord = coords[tr.to];
+      if (!fromCoord || !toCoord) continue;
+      const pairKey = [tr.from, tr.to].sort().join('--');
+      if (seenPairs.has(pairKey)) continue;
+      seenPairs.add(pairKey);
+      const kindClass = tr.kind === 'air' ? 'route-air' : 'route-sea';
+      const line = svgEl('path', {
+        class: `route-line ${kindClass}`,
+        d: buildEdgePathD(fromCoord, toCoord, tr),
+      });
+      routesLayer.appendChild(line);
+    }
+
     // 3. Render nodes, labels, prices, level badges, monopoly crowns
     nodesLayer.innerHTML = '';
     const nodeIds = Object.keys(BOARD.NODES);
@@ -444,8 +469,20 @@
           y: pos.y + offset.dy,
           'font-size': '10',
         });
-        label.textContent = style.label;
+        label.textContent = style.label || node.name;
         group.appendChild(label);
+      }
+
+      if (state && state.roadblocks && state.roadblocks[nodeId]) {
+        const rb = svgEl('text', {
+          class: 'roadblock-badge',
+          x: pos.x + 11,
+          y: pos.y - 9,
+          'font-size': '13',
+          'text-anchor': 'middle',
+        });
+        rb.textContent = '🚧';
+        group.appendChild(rb);
       }
 
       nodesLayer.appendChild(group);
@@ -651,15 +688,70 @@
     // 1. Turn panel
     const turnPanel = document.getElementById('turn-panel');
     if (turnPanel && activePlayer) {
-      const dice = state.lastDice || { die1: '?', die2: '?', total: null };
+      const dice = state.lastDice || { die1: '?', die2: null, total: null, usedDouble: false };
+      const showTwoDice = Boolean(
+        dice.usedDouble ||
+          dice.die2 != null ||
+          (state.phase === 'READY' && !activePlayer.islandStay && activePlayer.doubleDiceTurns > 0)
+      );
       const rollingCls = flags.isRolling ? ' is-rolling' : '';
+      const die1Display =
+        flags.isRolling && flags.rollingDie1 != null ? flags.rollingDie1 : dice.die1;
+      const die2Display =
+        flags.isRolling && flags.rollingDie2 != null
+          ? flags.rollingDie2
+          : dice.die2 != null
+            ? dice.die2
+            : '?';
       const totalHtml =
-        dice.total != null
-          ? `<span class="dice-total">合計 ${dice.total} 點</span>`
+        dice.total != null && !flags.isRolling
+          ? `<span class="dice-total">前進 ${dice.total} 格</span>`
           : `<span class="dice-total">第 ${state.turnNumber} 回合</span>`;
 
+      const items = activePlayer.items || { chooseDice: 0, roadblock: 0 };
+      const buffHtml =
+        activePlayer.doubleDiceTurns > 0
+          ? `<span class="buff-badge">🎲 雙骰剩餘 ${activePlayer.doubleDiceTurns} 回合</span>`
+          : '';
+      const canUseChoose =
+        state.phase === 'READY' &&
+        !activePlayer.islandStay &&
+        !flags.isBusy &&
+        items.chooseDice > 0;
+      const canUseRoadblock =
+        (state.phase === 'READY' || state.phase === 'ACTION') &&
+        !flags.isBusy &&
+        items.roadblock > 0;
+
+      const itemsToolbarHtml =
+        buffHtml || items.chooseDice > 0 || items.roadblock > 0
+          ? `
+            <div class="item-toolbar">
+              ${buffHtml}
+              ${
+                items.chooseDice > 0
+                  ? `<button type="button" class="btn-item" data-action="use-choose-dice"${canUseChoose ? '' : ' disabled'}>🎯 自選點數 ×${items.chooseDice}</button>`
+                  : ''
+              }
+              ${
+                items.roadblock > 0
+                  ? `<button type="button" class="btn-item" data-action="use-roadblock"${canUseRoadblock ? '' : ' disabled'}>🚧 放柵欄 ×${items.roadblock}</button>`
+                  : ''
+              }
+            </div>
+          `
+          : '';
+
       let primaryActionHtml = '';
-      if (state.phase === 'READY' && activePlayer.inJail) {
+      if (state.phase === 'READY' && activePlayer.islandStay) {
+        const islandNode = BOARD.NODES[activePlayer.islandStay];
+        const islandName = islandNode ? islandNode.name : '離島';
+        primaryActionHtml = `
+          <button type="button" class="btn btn-primary btn-lg" data-action="spin-wheel"${flags.isBusy ? ' disabled' : ''}>
+            🎡 轉動${escapeHtml(islandName)}轉盤
+          </button>
+        `;
+      } else if (state.phase === 'READY' && activePlayer.inJail) {
         const canBail = activePlayer.cash >= State.CONFIG.bailCost;
         primaryActionHtml = `
           <button type="button" class="btn btn-primary" data-action="pay-bail"${canBail ? '' : ' disabled'}>
@@ -672,7 +764,7 @@
       } else if (state.phase === 'READY') {
         primaryActionHtml = `
           <button type="button" class="btn btn-primary btn-lg" data-action="roll"${flags.isBusy ? ' disabled' : ''}>
-            🎲 擲骰子
+            🎲 擲骰子${activePlayer.doubleDiceTurns > 0 ? '（雙骰）' : ''}
           </button>
         `;
       } else if (state.phase === 'MOVING') {
@@ -717,10 +809,13 @@
           </div>
         </div>
         <div class="dice-stage">
-          <span class="die-face${rollingCls}">${dice.die1}</span>
-          <span class="die-face${rollingCls}">${dice.die2}</span>
+          <div class="dice-row" style="display:flex;gap:8px;align-items:center;">
+            <span class="die-face${rollingCls}">${die1Display}</span>
+            ${showTwoDice ? `<span class="die-face${rollingCls}">${die2Display}</span>` : ''}
+          </div>
           ${totalHtml}
         </div>
+        ${itemsToolbarHtml}
         <div class="turn-actions">
           ${primaryActionHtml}
           <div class="turn-actions-row">
@@ -737,6 +832,9 @@
         }
       };
       bind('[data-action="roll"]', cb.onRoll);
+      bind('[data-action="spin-wheel"]', cb.onSpinWheel);
+      bind('[data-action="use-choose-dice"]', cb.onUseChooseDice);
+      bind('[data-action="use-roadblock"]', cb.onUseRoadblock);
       bind('[data-action="pay-bail"]', cb.onPayBail);
       bind('[data-action="skip-jail"]', cb.onSkipJail);
       bind('[data-action="end-turn"]', cb.onEndTurn);
@@ -761,6 +859,18 @@
           if (p.bankrupt) pills.push('<span class="player-status-pill">破產</span>');
           if (!p.bankrupt && p.inJail)
             pills.push('<span class="player-status-pill jail">留置中</span>');
+          if (!p.bankrupt && p.islandStay)
+            pills.push('<span class="player-status-pill" style="background:#ede9fe;color:#5b21b6;">離島停留</span>');
+
+          const pItems = p.items || { chooseDice: 0, roadblock: 0 };
+          const miniParts = [];
+          if (pItems.chooseDice > 0) miniParts.push(`🎯×${pItems.chooseDice}`);
+          if (pItems.roadblock > 0) miniParts.push(`🚧×${pItems.roadblock}`);
+          if (p.doubleDiceTurns > 0) miniParts.push(`🎲雙骰${p.doubleDiceTurns}回`);
+          const miniHtml =
+            miniParts.length > 0
+              ? `<div class="player-items-mini">${miniParts.join(' • ')}</div>`
+              : '';
 
           return `
             <div class="player-card${isActive ? ' is-active' : ''}${p.bankrupt ? ' is-bankrupt' : ''}">
@@ -771,6 +881,7 @@
                   ${pills.join('')}
                 </div>
                 <div class="player-card-stats">地產 ${ownedCount} 處 • 總資產 ${formatMoney(netWorth)}</div>
+                ${miniHtml}
               </div>
               <div class="player-card-cash">${formatMoney(p.cash)}</div>
             </div>
@@ -1321,6 +1432,259 @@
     }, 2600);
   }
 
+  function showPortModal(state, portNode, destinations, onBoard, onStay) {
+    const { BOARD } = getDeps();
+    const titleId = 'modal-title-port';
+    const destButtons = destinations
+      .map((destId) => {
+        const destNode = BOARD.NODES[destId];
+        const prizeHint = destNode && destNode.grandPrizeLabel ? `大獎：${destNode.grandPrizeLabel}` : '玩轉盤遊戲';
+        return `<button type="button" class="btn btn-primary" data-board="${escapeHtml(destId)}">🚢 前往${escapeHtml(destNode ? destNode.name : destId)}（${escapeHtml(prizeHint)}）</button>`;
+      })
+      .join('');
+
+    openModal(
+      titleId,
+      `
+        <h2 id="${titleId}" class="modal-title">⚓ ${escapeHtml(portNode.name)}</h2>
+        <p class="modal-desc">
+          你剛好停在 <strong>${escapeHtml(portNode.name)}</strong>！<br />
+          選擇搭船前往離島須在當地<strong>停留一回合</strong>並玩<strong>幸運轉盤</strong>，轉完後將自動返回港口。
+        </p>
+        <div class="junction-options" style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;">
+          ${destButtons}
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" data-action="stay">留在本島，不搭船</button>
+        </div>
+      `
+    );
+
+    const modal = document.getElementById('action-modal');
+    const boardBtns = modal.querySelectorAll('[data-board]');
+    for (let i = 0; i < boardBtns.length; i++) {
+      boardBtns[i].addEventListener('click', () => {
+        const id = boardBtns[i].getAttribute('data-board');
+        closeModal();
+        if (typeof onBoard === 'function') onBoard(id);
+      });
+    }
+    modal.querySelector('[data-action="stay"]').addEventListener('click', () => {
+      closeModal();
+      if (typeof onStay === 'function') onStay();
+    });
+  }
+
+  function showAirportModal(state, airportNode, flyToNode, onFly, onStay) {
+    const titleId = 'modal-title-airport';
+    openModal(
+      titleId,
+      `
+        <h2 id="${titleId}" class="modal-title">✈️ ${escapeHtml(airportNode.name)}</h2>
+        <p class="modal-desc">
+          你剛好停在 <strong>${escapeHtml(airportNode.name)}</strong>！<br />
+          是否要立即搭機直飛 <strong>${escapeHtml(flyToNode ? flyToNode.name : '')}</strong>？
+        </p>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-primary" data-action="fly">✈️ 飛往${escapeHtml(flyToNode ? flyToNode.name : '')}</button>
+          <button type="button" class="btn btn-secondary" data-action="stay">留在原地</button>
+        </div>
+      `
+    );
+
+    const modal = document.getElementById('action-modal');
+    modal.querySelector('[data-action="fly"]').addEventListener('click', () => {
+      closeModal();
+      if (typeof onFly === 'function') onFly();
+    });
+    modal.querySelector('[data-action="stay"]').addEventListener('click', () => {
+      closeModal();
+      if (typeof onStay === 'function') onStay();
+    });
+  }
+
+  function showChooseDiceModal(onPick, onCancel) {
+    const titleId = 'modal-title-choose-dice';
+    const btns = [1, 2, 3, 4, 5, 6]
+      .map(
+        (n) =>
+          `<button type="button" class="dice-choice-btn" data-pick="${n}">${n}</button>`
+      )
+      .join('');
+    openModal(
+      titleId,
+      `
+        <h2 id="${titleId}" class="modal-title">🎯 自由選擇骰子點數</h2>
+        <p class="modal-desc">使用 1 個「自選點數」道具，選擇本回合要前進的步數（1–6）：</p>
+        <div class="dice-choice-grid">${btns}</div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" data-action="cancel">取消</button>
+        </div>
+      `,
+      { dismissible: true, onDismiss: onCancel }
+    );
+
+    const modal = document.getElementById('action-modal');
+    const pickBtns = modal.querySelectorAll('[data-pick]');
+    for (let i = 0; i < pickBtns.length; i++) {
+      pickBtns[i].addEventListener('click', () => {
+        const val = parseInt(pickBtns[i].getAttribute('data-pick'), 10);
+        closeModal();
+        if (typeof onPick === 'function') onPick(val);
+      });
+    }
+    modal.querySelector('[data-action="cancel"]').addEventListener('click', () => {
+      closeModal();
+      if (typeof onCancel === 'function') onCancel();
+    });
+  }
+
+  function showRoadblockModal(state, onPlace, onCancel) {
+    const { BOARD } = getDeps();
+    const titleId = 'modal-title-roadblock';
+    const activePlayer = state.players[state.activePlayerIndex];
+    const candidates = BOARD.MAIN_RING.concat(['nantou']).filter((id) => {
+      const node = BOARD.NODES[id];
+      if (!node || node.type === 'island') return false;
+      if (state.roadblocks && state.roadblocks[id]) return false;
+      if (activePlayer && activePlayer.nodeId === id) return false;
+      return true;
+    });
+
+    const optionsHtml = candidates
+      .map((id) => {
+        const node = BOARD.NODES[id];
+        return `<option value="${escapeHtml(id)}">${escapeHtml(node.name)}</option>`;
+      })
+      .join('');
+
+    openModal(
+      titleId,
+      `
+        <h2 id="${titleId}" class="modal-title">🚧 放置擋路柵欄</h2>
+        <p class="modal-desc">選擇一個地點放置擋路柵欄（任何玩家踏上該格會立刻停下並消耗柵欄）：</p>
+        <div style="margin:12px 0;">
+          <select id="roadblock-node-select" class="setup-select" style="width:100%;padding:10px;font-size:1rem;border-radius:10px;border:1px solid #cbd5e1;">
+            ${optionsHtml}
+          </select>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-primary" data-action="place">🚧 確定放置</button>
+          <button type="button" class="btn btn-secondary" data-action="cancel">取消</button>
+        </div>
+      `,
+      { dismissible: true, onDismiss: onCancel }
+    );
+
+    const modal = document.getElementById('action-modal');
+    modal.querySelector('[data-action="place"]').addEventListener('click', () => {
+      const sel = modal.querySelector('#roadblock-node-select');
+      const nodeId = sel ? sel.value : null;
+      closeModal();
+      if (nodeId && typeof onPlace === 'function') onPlace(nodeId);
+    });
+    modal.querySelector('[data-action="cancel"]').addEventListener('click', () => {
+      closeModal();
+      if (typeof onCancel === 'function') onCancel();
+    });
+  }
+
+  function showWheelModal(state, islandId, spinFn, onComplete) {
+    const { BOARD } = getDeps();
+    const wheel = BOARD.ISLAND_WHEELS && BOARD.ISLAND_WHEELS[islandId];
+    if (!wheel) return;
+
+    const segments = wheel.segments;
+    const count = segments.length;
+    const sliceAngle = 360 / count;
+    const cx = 130;
+    const cy = 130;
+    const r = 122;
+
+    const pathsHtml = segments
+      .map((seg, i) => {
+        const startDeg = -90 + i * sliceAngle;
+        const endDeg = startDeg + sliceAngle;
+        const startRad = (startDeg * Math.PI) / 180;
+        const endRad = (endDeg * Math.PI) / 180;
+        const x1 = cx + r * Math.cos(startRad);
+        const y1 = cy + r * Math.sin(startRad);
+        const x2 = cx + r * Math.cos(endRad);
+        const y2 = cy + r * Math.sin(endRad);
+        const largeArc = sliceAngle > 180 ? 1 : 0;
+        const d = `M ${cx} ${cy} L ${x1.toFixed(1)} ${y1.toFixed(1)} A ${r} ${r} 0 ${largeArc} 1 ${x2.toFixed(1)} ${y2.toFixed(1)} Z`;
+
+        const midDeg = startDeg + sliceAngle / 2;
+        const midRad = (midDeg * Math.PI) / 180;
+        const tx = cx + r * 0.65 * Math.cos(midRad);
+        const ty = cy + r * 0.65 * Math.sin(midRad);
+        const textRot = midDeg + 90;
+
+        return `
+          <path d="${d}" fill="${escapeHtml(seg.color)}" stroke="#ffffff" stroke-width="2" />
+          <text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" fill="#ffffff" font-size="11" font-weight="800" text-anchor="middle" dominant-baseline="middle" transform="rotate(${textRot.toFixed(1)} ${tx.toFixed(1)} ${ty.toFixed(1)})">${escapeHtml(seg.short)}</text>
+        `;
+      })
+      .join('');
+
+    const titleId = 'modal-title-wheel';
+    openModal(
+      titleId,
+      `
+        <h2 id="${titleId}" class="modal-title">🎡 ${escapeHtml(wheel.name)}</h2>
+        <p class="modal-desc">
+          大獎：<strong>${escapeHtml(segments[0].label)}</strong>！點擊「開始轉動」決定本回合獎懲，結束後返回港口。
+        </p>
+        <div class="wheel-stage">
+          <div class="wheel-container">
+            <div class="wheel-pointer" aria-hidden="true"></div>
+            <svg class="wheel-svg" id="island-wheel-svg" viewBox="0 0 260 260">
+              ${pathsHtml}
+              <circle cx="${cx}" cy="${cy}" r="18" fill="#ffffff" stroke="#0f172a" stroke-width="3" />
+              <text x="${cx}" y="${cy + 1}" text-anchor="middle" dominant-baseline="middle" font-size="13" font-weight="800" fill="#0f172a">GO</text>
+            </svg>
+          </div>
+          <div class="wheel-result-box" id="wheel-result-box">準備好就點擊下方按鈕轉動轉盤！</div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-primary btn-lg" data-action="spin">🎡 開始轉動</button>
+          <button type="button" class="btn btn-primary btn-lg hidden" data-action="confirm">確認並返回</button>
+        </div>
+      `
+    );
+
+    const modal = document.getElementById('action-modal');
+    const wheelSvg = modal.querySelector('#island-wheel-svg');
+    const resultBox = modal.querySelector('#wheel-result-box');
+    const spinBtn = modal.querySelector('[data-action="spin"]');
+    const confirmBtn = modal.querySelector('[data-action="confirm"]');
+    let chosenSegment = null;
+
+    spinBtn.addEventListener('click', () => {
+      spinBtn.disabled = true;
+      const result = spinFn();
+      chosenSegment = result.segment;
+      const centerAngle = result.segmentIndex * sliceAngle + sliceAngle / 2;
+      const targetAngle = 360 * 5 + (360 - centerAngle);
+      wheelSvg.style.transform = `rotate(${targetAngle}deg)`;
+      resultBox.textContent = '轉動中…';
+
+      setTimeout(() => {
+        resultBox.textContent = chosenSegment.desc || chosenSegment.label;
+        spinBtn.classList.add('hidden');
+        confirmBtn.classList.remove('hidden');
+        confirmBtn.focus();
+      }, 3450);
+    });
+
+    confirmBtn.addEventListener('click', () => {
+      closeModal();
+      if (typeof onComplete === 'function' && chosenSegment) {
+        onComplete(chosenSegment);
+      }
+    });
+  }
+
   const UI = {
     formatMoney,
     renderSetupRows,
@@ -1333,6 +1697,11 @@
     closeModal,
     isModalOpen,
     showJunctionModal,
+    showPortModal,
+    showAirportModal,
+    showChooseDiceModal,
+    showRoadblockModal,
+    showWheelModal,
     showBuyModal,
     showUpgradeModal,
     showCardModal,

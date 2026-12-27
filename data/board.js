@@ -3,6 +3,8 @@
 
   const LEVEL_LABELS = ['空地', '旅舍', '民宿', '飯店', '地標'];
 
+  // 6 mainland regions (19 purchasable counties/cities).
+  // Offshore islands (penghu, kinmen, lienchiang) are wheel-game zones with no purchasable land.
   const REGIONS = {
     north: {
       id: 'north',
@@ -40,17 +42,13 @@
       color: '#6c78c9',
       counties: ['yilan', 'hualien', 'taitung'],
     },
-    islands: {
-      id: 'islands',
-      name: '澎金馬',
-      color: '#9b66b5',
-      counties: ['penghu', 'kinmen', 'lienchiang'],
-    },
   };
 
+  // 32 main-ring nodes (clockwise from start)
   const MAIN_RING = [
     'start',
     'keelung',
+    'keelung_port',
     'chance_1',
     'yilan',
     'hualien',
@@ -60,8 +58,10 @@
     'pingtung',
     'rest',
     'kaohsiung',
+    'kaohsiung_airport',
     'tainan',
     'fate_2',
+    'chiayi_port',
     'chiayi_county',
     'chiayi_city',
     'yunlin',
@@ -77,20 +77,45 @@
     'jail',
     'new_taipei',
     'taipei',
+    'taipei_airport',
   ];
 
   const NODES = {
-    // Special nodes (10)
+    // Special nodes (14)
     start: { id: 'start', name: '起點', type: 'start' },
+    keelung_port: {
+      id: 'keelung_port',
+      name: '基隆港',
+      type: 'port',
+      destinations: ['kinmen', 'lienchiang'],
+    },
     chance_1: { id: 'chance_1', name: '機會', type: 'chance' },
     fate_1: { id: 'fate_1', name: '命運', type: 'fate' },
     chance_2: { id: 'chance_2', name: '機會', type: 'chance' },
     rest: { id: 'rest', name: '墾丁休憩站', type: 'rest' },
+    kaohsiung_airport: {
+      id: 'kaohsiung_airport',
+      name: '高雄機場',
+      type: 'airport',
+      flyTo: 'taipei_airport',
+    },
     fate_2: { id: 'fate_2', name: '命運', type: 'fate' },
+    chiayi_port: {
+      id: 'chiayi_port',
+      name: '嘉義港',
+      type: 'port',
+      destinations: ['penghu'],
+    },
     tax_1: { id: 'tax_1', name: '綜合所得稅', type: 'tax', taxAmount: 1000 },
     chance_3: { id: 'chance_3', name: '機會', type: 'chance' },
     fate_3: { id: 'fate_3', name: '命運', type: 'fate' },
     jail: { id: 'jail', name: '留置所', type: 'jail' },
+    taipei_airport: {
+      id: 'taipei_airport',
+      name: '台北機場',
+      type: 'airport',
+      flyTo: 'kaohsiung_airport',
+    },
 
     // 北北基 (3)
     taipei: {
@@ -275,40 +300,35 @@
       rents: [210, 550, 1050, 1700, 2600],
     },
 
-    // 澎金馬離島 (3)
+    // Offshore wheel-game islands (3, NO purchasable land)
     penghu: {
       id: 'penghu',
-      name: '澎湖縣',
-      type: 'property',
-      region: 'islands',
-      price: 1400,
-      upgradeCost: 800,
-      rents: [260, 680, 1300, 2100, 3100],
+      name: '澎湖',
+      type: 'island',
       isIsland: true,
+      returnTo: 'chiayi_port',
+      grandPrizeLabel: '自由選擇骰子點數道具',
     },
     kinmen: {
       id: 'kinmen',
-      name: '金門縣',
-      type: 'property',
-      region: 'islands',
-      price: 1300,
-      upgradeCost: 750,
-      rents: [240, 640, 1220, 1950, 2900],
+      name: '金門',
+      type: 'island',
       isIsland: true,
+      returnTo: 'keelung_port',
+      grandPrizeLabel: '擋路柵欄道具',
     },
     lienchiang: {
       id: 'lienchiang',
-      name: '連江縣',
-      type: 'property',
-      region: 'islands',
-      price: 1200,
-      upgradeCost: 700,
-      rents: [220, 600, 1150, 1850, 2750],
+      name: '馬祖',
+      type: 'island',
       isIsland: true,
+      returnTo: 'keelung_port',
+      grandPrizeLabel: '雙骰子持續五回合',
     },
   };
 
-  // Build directed/selectable edges from MAIN_RING plus inland branch and offshore sea/air links
+  // Walking edges (MAIN_RING + inland Nantou branch).
+  // Port/airport travel ONLY triggers when landing directly on those nodes (see TRAVEL_ROUTES).
   const EDGES = {};
   for (let i = 0; i < MAIN_RING.length; i++) {
     const from = MAIN_RING[i];
@@ -341,48 +361,99 @@
     { to: 'hualien', cost: 0, label: '往花蓮縣', kind: 'branch' },
   ];
 
-  // Offshore sea/air routes (paid entry, free return)
-  EDGES.kaohsiung.push({
-    to: 'penghu',
-    cost: 200,
-    label: '搭船/機往澎湖縣',
-    kind: 'sea',
-  });
-  EDGES.chiayi_county.push({
-    to: 'penghu',
-    cost: 200,
-    label: '搭船/機往澎湖縣',
-    kind: 'sea',
-  });
-  EDGES.taichung.push({
-    to: 'kinmen',
-    cost: 300,
-    label: '搭機往金門縣',
-    kind: 'sea',
-  });
-  EDGES.new_taipei.push({
-    to: 'lienchiang',
-    cost: 300,
-    label: '搭船/機往連江縣',
-    kind: 'sea',
-  });
-
+  // Island return edges (used after spinning the wheel and finishing the 1-turn stay)
   EDGES.penghu = [
-    { to: 'kaohsiung', cost: 0, label: '返回高雄市', kind: 'sea' },
-    { to: 'chiayi_county', cost: 0, label: '返回嘉義縣', kind: 'sea' },
+    { to: 'chiayi_port', cost: 0, label: '返回嘉義港', kind: 'sea' },
   ];
   EDGES.kinmen = [
-    { to: 'taichung', cost: 0, label: '返回台中市', kind: 'sea' },
+    { to: 'keelung_port', cost: 0, label: '返回基隆港', kind: 'sea' },
   ];
   EDGES.lienchiang = [
-    { to: 'new_taipei', cost: 0, label: '返回新北市', kind: 'sea' },
+    { to: 'keelung_port', cost: 0, label: '返回基隆港', kind: 'sea' },
   ];
+
+  // Visual & landing-triggered sea/air routes
+  const TRAVEL_ROUTES = [
+    { from: 'chiayi_port', to: 'penghu', kind: 'sea', cost: 0, label: '搭船前往澎湖（停留一回合轉轉盤）' },
+    { from: 'keelung_port', to: 'kinmen', kind: 'sea', cost: 0, label: '搭船前往金門（停留一回合轉轉盤）' },
+    { from: 'keelung_port', to: 'lienchiang', kind: 'sea', cost: 0, label: '搭船前往馬祖（停留一回合轉轉盤）' },
+    { from: 'taipei_airport', to: 'kaohsiung_airport', kind: 'air', cost: 0, label: '搭機飛往高雄機場' },
+    { from: 'kaohsiung_airport', to: 'taipei_airport', kind: 'air', cost: 0, label: '搭機飛往台北機場' },
+  ];
+
+  // Common small prizes/penalties shared by all 3 offshore island wheels
+  const COMMON_WHEEL_SEGMENTS = [
+    { id: 'plus_1000', label: '+$1,000', short: '+$1000', kind: 'cash', amount: 1000, color: '#2b9c7e', desc: '獲得觀光補助 $1,000！' },
+    { id: 'minus_500', label: '-$500', short: '-$500', kind: 'cash', amount: -500, color: '#d97706', desc: '海風吹壞裝備，支出 $500。' },
+    { id: 'plus_500', label: '+$500', short: '+$500', kind: 'cash', amount: 500, color: '#0ea5a4', desc: '獲得伴手禮獎金 $500！' },
+    { id: 'jail_1', label: '拘留一天', short: '拘留1天', kind: 'jail', color: '#dc2626', desc: '誤觸管制區，送入留置所拘留 1 回合！' },
+    { id: 'plus_800', label: '+$800', short: '+$800', kind: 'cash', amount: 800, color: '#3b82f6', desc: '漁港大豐收，獲得 $800！' },
+    { id: 'minus_800', label: '-$800', short: '-$800', kind: 'cash', amount: -800, color: '#b45309', desc: '船班延誤改簽，損失 $800。' },
+    { id: 'plus_200', label: '+$200', short: '+$200', kind: 'cash', amount: 200, color: '#10b981', desc: '順利返航，獲贈旅費補貼 $200！' },
+  ];
+
+  const ISLAND_WHEELS = {
+    penghu: {
+      islandId: 'penghu',
+      name: '澎湖幸運轉盤',
+      segments: [
+        {
+          id: 'grand_choose_dice',
+          label: '自選點數道具',
+          short: '🎯大獎',
+          kind: 'item',
+          item: 'chooseDice',
+          isGrand: true,
+          color: '#f59e0b',
+          desc: '抽中澎湖大獎！獲得「自由選擇骰子點數」道具 ×1。',
+        },
+        ...COMMON_WHEEL_SEGMENTS,
+      ],
+    },
+    kinmen: {
+      islandId: 'kinmen',
+      name: '金門幸運轉盤',
+      segments: [
+        {
+          id: 'grand_roadblock',
+          label: '擋路柵欄道具',
+          short: '🚧大獎',
+          kind: 'item',
+          item: 'roadblock',
+          isGrand: true,
+          color: '#e05a47',
+          desc: '抽中金門大獎！獲得「擋路柵欄」道具 ×1。',
+        },
+        ...COMMON_WHEEL_SEGMENTS,
+      ],
+    },
+    lienchiang: {
+      islandId: 'lienchiang',
+      name: '馬祖幸運轉盤',
+      segments: [
+        {
+          id: 'grand_double_dice',
+          label: '雙骰子五回合',
+          short: '🎲大獎',
+          kind: 'buff',
+          buff: 'doubleDice',
+          turns: 5,
+          isGrand: true,
+          color: '#7c3aed',
+          desc: '抽中馬祖大獎！獲得「雙骰子」效果持續 5 回合。',
+        },
+        ...COMMON_WHEEL_SEGMENTS,
+      ],
+    },
+  };
 
   const BOARD = {
     REGIONS,
     NODES,
     MAIN_RING,
     EDGES,
+    TRAVEL_ROUTES,
+    ISLAND_WHEELS,
     LEVEL_LABELS,
   };
 

@@ -63,9 +63,13 @@ const NODE_IDS = [
   'penghu',
   'kinmen',
   'lienchiang',
+  'keelung_port',
+  'taipei_airport',
+  'kaohsiung_airport',
+  'chiayi_port',
 ];
 
-test('taiwan-paths.js exports viewBox, 22 counties, 3 insets, and 32 nodeCoords', () => {
+test('taiwan-paths.js exports viewBox, 22 counties, 3 insets, and 36 nodeCoords', () => {
   const data = require(DATA_PATH);
 
   assert.equal(data.viewBox, '0 0 820 920');
@@ -98,7 +102,7 @@ test('taiwan-paths.js exports viewBox, 22 counties, 3 insets, and 32 nodeCoords'
   }
 
   assert.ok(data.nodeCoords && typeof data.nodeCoords === 'object');
-  assert.equal(Object.keys(data.nodeCoords).length, 32);
+  assert.equal(Object.keys(data.nodeCoords).length, 36);
   for (const id of NODE_IDS) {
     const pt = data.nodeCoords[id];
     assert.ok(pt, `missing nodeCoord: ${id}`);
