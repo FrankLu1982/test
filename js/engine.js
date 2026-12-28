@@ -63,6 +63,7 @@
     }
 
     state.lastDice = { die1, die2, total, usedDouble, usedChoose };
+    state.turnStartNodeId = player.nodeId;
     state.stepsRemaining = total;
     state.phase = 'MOVING';
 
@@ -723,6 +724,7 @@
     state.activePlayerId = state.players[nextIndex].id;
     state.stepsRemaining = 0;
     state.lastDice = null;
+    state.turnStartNodeId = null;
     state.pendingDebt = null;
     state.phase = 'READY';
 

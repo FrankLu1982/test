@@ -93,6 +93,7 @@
       activePlayerId: players[0].id,
       stepsRemaining: 0,
       lastDice: null,
+      turnStartNodeId: null,
       pendingDebt: null,
       winnerId: null,
       players,
@@ -177,6 +178,21 @@
       const filtered = allEdges.filter((edge) => edge.to !== player.prevNodeId);
       if (filtered.length > 0) {
         candidates = filtered;
+      }
+    }
+
+    // Zhongheng branch can only be entered when starting the turn stopped at taichung or hualien
+    if (player.nodeId === 'taichung' || player.nodeId === 'hualien') {
+      const canEnterBranch = Boolean(
+        state.lastDice &&
+          state.stepsRemaining === state.lastDice.total &&
+          state.turnStartNodeId === player.nodeId
+      );
+      if (!canEnterBranch) {
+        const nonBranch = candidates.filter((edge) => edge.kind !== 'branch');
+        if (nonBranch.length > 0) {
+          candidates = nonBranch;
+        }
       }
     }
 

@@ -250,18 +250,52 @@ test('chance/fate deck reshuffle and negative all_players debt distribution', ()
   assert.equal(p3.cash, 1300);
 });
 
-test('junction pause at hualien returns choose with options excluding prevNodeId', () => {
+test('junction pause at hualien/taichung only triggers when starting turn stopped there', () => {
   const s = State.createGameState(makePlayers(2));
   const p1 = s.players[0];
+
+  // Starting turn stopped on hualien (from yilan) -> offers fate_1 and nantou
   p1.nodeId = 'hualien';
   p1.prevNodeId = 'yilan';
-  s.stepsRemaining = 2;
-
-  const res = Engine.stepOnce(s);
-  assert.equal(res.status, 'choose');
+  Engine.rollDice(s, seqRng([0.2])); // 2 steps
+  const resStart = Engine.stepOnce(s);
+  assert.equal(resStart.status, 'choose');
   assert.equal(s.phase, 'WAITING_CHOICE');
-  const targets = res.options.map((o) => o.to).sort();
-  assert.deepEqual(targets, ['fate_1', 'nantou']);
+  assert.deepEqual(resStart.options.map((o) => o.to).sort(), ['fate_1', 'nantou']);
+
+  // Starting turn stopped on hualien via card move_to (prevNodeId === null) -> still offers nantou
+  const sCard = State.createGameState(makePlayers(2));
+  const pc = sCard.players[0];
+  pc.nodeId = 'hualien';
+  pc.prevNodeId = null;
+  Engine.rollDice(sCard, seqRng([0.2]));
+  const resCard = Engine.stepOnce(sCard);
+  assert.equal(resCard.status, 'choose');
+  assert.deepEqual(resCard.options.map((o) => o.to).sort(), ['fate_1', 'nantou']);
+
+  // Passing through hualien mid-move (starting at yilan) -> auto-advances to fate_1
+  const sPassHualien = State.createGameState(makePlayers(2));
+  const p2 = sPassHualien.players[0];
+  p2.nodeId = 'yilan';
+  p2.prevNodeId = 'chance_1';
+  Engine.rollDice(sPassHualien, seqRng([0.4])); // 3 steps: yilan -> hualien -> fate_1 -> taitung
+  assert.equal(Engine.stepOnce(sPassHualien).status, 'moved');
+  assert.equal(p2.nodeId, 'hualien');
+  const midHualien = Engine.stepOnce(sPassHualien);
+  assert.equal(midHualien.status, 'moved');
+  assert.equal(p2.nodeId, 'fate_1');
+
+  // Passing through taichung mid-move (starting at changhua) -> auto-advances to chance_3
+  const sPassTaichung = State.createGameState(makePlayers(2));
+  const p3 = sPassTaichung.players[0];
+  p3.nodeId = 'changhua';
+  p3.prevNodeId = 'tax_1';
+  Engine.rollDice(sPassTaichung, seqRng([0.4])); // 3 steps: changhua -> taichung -> chance_3 -> miaoli
+  assert.equal(Engine.stepOnce(sPassTaichung).status, 'moved');
+  assert.equal(p3.nodeId, 'taichung');
+  const midTaichung = Engine.stepOnce(sPassTaichung);
+  assert.equal(midTaichung.status, 'moved');
+  assert.equal(p3.nodeId, 'chance_3');
 });
 
 test('chooseDice overrides doubleDiceTurns without consuming a double-dice turn', () => {
