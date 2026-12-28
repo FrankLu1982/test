@@ -351,6 +351,25 @@
       addLog(`${player.name} 在「${blockedName}」被擋路柵欄攔下！`);
     }
 
+    if (res.passToll) {
+      if (res.passToll.ok) {
+        UI.showToast(
+          `路過${res.passToll.name}，支付過路費 -${UI.formatMoney(res.passToll.rent)} 給 ${res.passToll.ownerName}`,
+          'loss'
+        );
+        addLog(
+          `${player.name} 路過${res.passToll.name}，支付過路費 ${UI.formatMoney(res.passToll.rent)} 給 ${res.passToll.ownerName}。`
+        );
+      } else if (res.status === 'debt') {
+        addLog(
+          `${player.name} 路過${res.passToll.name}，欠 ${res.passToll.ownerName} 過路費 ${UI.formatMoney(res.passToll.rent)}，需籌措現金。`
+        );
+        renderAll({ movingPlayerId: player.id });
+        openDebtIfPending();
+        return;
+      }
+    }
+
     renderAll({ movingPlayerId: player.id });
 
     if (res.status === 'moved') {
@@ -419,11 +438,20 @@
             debt.recipients
           );
           if (settled.ok) {
-            state.phase = 'ACTION';
             UI.closeModal();
             UI.showToast(`已清償債務 -${UI.formatMoney(debt.amount)}`, 'loss');
             addLog(`${player.name} 湊足資金，清償債務 ${UI.formatMoney(debt.amount)}。`);
-            renderAll();
+            if (state.stepsRemaining > 0) {
+              state.phase = 'MOVING';
+              renderAll({ movingPlayerId: player.id });
+              stepTimer = setTimeout(() => {
+                stepTimer = null;
+                runNextStep();
+              }, STEP_MS);
+            } else {
+              state.phase = 'ACTION';
+              renderAll();
+            }
             return;
           }
         }

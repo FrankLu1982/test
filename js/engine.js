@@ -101,19 +101,19 @@
   function stepOnce(state, targetNodeId) {
     const player = getActivePlayer(state);
     if (!player) {
-      return { status: 'arrived', passedStart: false, farePaid: 0, hitRoadblock: false };
+      return { status: 'arrived', passedStart: false, farePaid: 0, hitRoadblock: false, passToll: null };
     }
 
     if (state.stepsRemaining <= 0) {
       state.phase = 'ACTION';
-      return { status: 'arrived', passedStart: false, farePaid: 0, hitRoadblock: false };
+      return { status: 'arrived', passedStart: false, farePaid: 0, hitRoadblock: false, passToll: null };
     }
 
     const options = State.getAvailableNextEdges(state, player.id);
     if (options.length === 0) {
       state.stepsRemaining = 0;
       state.phase = 'ACTION';
-      return { status: 'arrived', passedStart: false, farePaid: 0, hitRoadblock: false };
+      return { status: 'arrived', passedStart: false, farePaid: 0, hitRoadblock: false, passToll: null };
     }
 
     let chosenEdge = null;
@@ -126,6 +126,7 @@
           passedStart: false,
           farePaid: 0,
           hitRoadblock: false,
+          passToll: null,
           options,
         };
       }
@@ -136,6 +137,7 @@
         passedStart: false,
         farePaid: 0,
         hitRoadblock: false,
+        passToll: null,
         options,
       };
     } else {
@@ -147,6 +149,7 @@
           passedStart: false,
           farePaid: 0,
           hitRoadblock: false,
+          passToll: null,
           options,
         };
       }
@@ -179,16 +182,46 @@
         farePaid,
         hitRoadblock: true,
         blockedBy,
+        passToll: null,
       };
     }
 
     if (state.stepsRemaining === 0) {
       state.phase = 'ACTION';
-      return { status: 'arrived', passedStart, farePaid, hitRoadblock: false };
+      return { status: 'arrived', passedStart, farePaid, hitRoadblock: false, passToll: null };
+    }
+
+    // Nantou charges rent on pass-through (only when continuing past it; landing charges in resolveLanding)
+    let passToll = null;
+    if (chosenEdge.to === 'nantou') {
+      const nantouProp = state.properties && state.properties.nantou;
+      if (nantouProp && nantouProp.ownerId && nantouProp.ownerId !== player.id) {
+        const rent = State.calcRent(state, 'nantou');
+        const owner = getPlayerById(state, nantouProp.ownerId);
+        const settlement = settleDebtOrBankrupt(state, rent, nantouProp.ownerId);
+        passToll = {
+          nodeId: 'nantou',
+          name: BOARD.NODES.nantou ? BOARD.NODES.nantou.name : '南投縣',
+          ownerId: nantouProp.ownerId,
+          ownerName: owner ? owner.name : null,
+          rent,
+          ok: settlement.ok,
+          pendingDebt: settlement.pendingDebt || null,
+        };
+        if (!settlement.ok) {
+          return {
+            status: 'debt',
+            passedStart,
+            farePaid,
+            hitRoadblock: false,
+            passToll,
+          };
+        }
+      }
     }
 
     state.phase = 'MOVING';
-    return { status: 'moved', passedStart, farePaid, hitRoadblock: false };
+    return { status: 'moved', passedStart, farePaid, hitRoadblock: false, passToll };
   }
 
   function travelToIsland(state, islandId) {
