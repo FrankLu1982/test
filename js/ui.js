@@ -1347,6 +1347,13 @@
         )
         .join('');
 
+      const specialRuleNote =
+        node.id === 'nantou'
+          ? '<br />⛰️ <strong>中橫要道：</strong>有地主時，其他玩家路過即須支付過路費。'
+          : node.id === 'taichung' || node.id === 'hualien'
+            ? '<br />🛣️ <strong>中橫起點：</strong>停在此處後，下回合出發可選擇走中橫前往南投縣。'
+            : '';
+
       openModal(
         titleId,
         `
@@ -1354,7 +1361,7 @@
           <p class="modal-desc">
             區域：<strong style="color:${escapeHtml(region.color)}">${escapeHtml(region.name)}</strong><br />
             擁有者：<strong>${owner ? `${escapeHtml(owner.token)} ${escapeHtml(owner.name)}${monopoly ? '（獨佔 1.5x）' : ''}` : '尚未售出'}</strong><br />
-            地價：${formatMoney(node.price)} • 升級費：${formatMoney(node.upgradeCost)}／級${owner ? ` • 目前過路費：<strong>${formatMoney(curRent)}</strong>` : ''}
+            地價：${formatMoney(node.price)} • 升級費：${formatMoney(node.upgradeCost)}／級${owner ? ` • 目前過路費：<strong>${formatMoney(curRent)}</strong>` : ''}${specialRuleNote}
           </p>
           <table class="property-list-table">
             <thead><tr><th>等級</th><th>基礎過路費</th></tr></thead>
