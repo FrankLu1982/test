@@ -250,18 +250,52 @@ test('chance/fate deck reshuffle and negative all_players debt distribution', ()
   assert.equal(p3.cash, 1300);
 });
 
-test('junction pause at hualien returns choose with options excluding prevNodeId', () => {
+test('junction pause at hualien/taichung only triggers when starting turn stopped there', () => {
   const s = State.createGameState(makePlayers(2));
   const p1 = s.players[0];
+
+  // Starting turn stopped on hualien (from yilan) -> offers fate_1 and nantou
   p1.nodeId = 'hualien';
   p1.prevNodeId = 'yilan';
-  s.stepsRemaining = 2;
-
-  const res = Engine.stepOnce(s);
-  assert.equal(res.status, 'choose');
+  Engine.rollDice(s, seqRng([0.2])); // 2 steps
+  const resStart = Engine.stepOnce(s);
+  assert.equal(resStart.status, 'choose');
   assert.equal(s.phase, 'WAITING_CHOICE');
-  const targets = res.options.map((o) => o.to).sort();
-  assert.deepEqual(targets, ['fate_1', 'nantou']);
+  assert.deepEqual(resStart.options.map((o) => o.to).sort(), ['fate_1', 'nantou']);
+
+  // Starting turn stopped on hualien via card move_to (prevNodeId === null) -> still offers nantou
+  const sCard = State.createGameState(makePlayers(2));
+  const pc = sCard.players[0];
+  pc.nodeId = 'hualien';
+  pc.prevNodeId = null;
+  Engine.rollDice(sCard, seqRng([0.2]));
+  const resCard = Engine.stepOnce(sCard);
+  assert.equal(resCard.status, 'choose');
+  assert.deepEqual(resCard.options.map((o) => o.to).sort(), ['fate_1', 'nantou']);
+
+  // Passing through hualien mid-move (starting at yilan) -> auto-advances to fate_1
+  const sPassHualien = State.createGameState(makePlayers(2));
+  const p2 = sPassHualien.players[0];
+  p2.nodeId = 'yilan';
+  p2.prevNodeId = 'chance_1';
+  Engine.rollDice(sPassHualien, seqRng([0.4])); // 3 steps: yilan -> hualien -> fate_1 -> taitung
+  assert.equal(Engine.stepOnce(sPassHualien).status, 'moved');
+  assert.equal(p2.nodeId, 'hualien');
+  const midHualien = Engine.stepOnce(sPassHualien);
+  assert.equal(midHualien.status, 'moved');
+  assert.equal(p2.nodeId, 'fate_1');
+
+  // Passing through taichung mid-move (starting at changhua) -> auto-advances to chance_3
+  const sPassTaichung = State.createGameState(makePlayers(2));
+  const p3 = sPassTaichung.players[0];
+  p3.nodeId = 'changhua';
+  p3.prevNodeId = 'tax_1';
+  Engine.rollDice(sPassTaichung, seqRng([0.4])); // 3 steps: changhua -> taichung -> chance_3 -> miaoli
+  assert.equal(Engine.stepOnce(sPassTaichung).status, 'moved');
+  assert.equal(p3.nodeId, 'taichung');
+  const midTaichung = Engine.stepOnce(sPassTaichung);
+  assert.equal(midTaichung.status, 'moved');
+  assert.equal(p3.nodeId, 'chance_3');
 });
 
 test('chooseDice overrides doubleDiceTurns without consuming a double-dice turn', () => {
@@ -372,4 +406,88 @@ test('payBailAndRoll fails when cash < 500, skipTurnInJail clears jail, and bank
   assert.equal(s.phase, 'GAME_OVER');
   assert.deepEqual(s.properties.yilan, { ownerId: null, level: 0 });
 });
+
+test('nantou charges pass-through rent (including monopoly) when passed mid-move without double-charging on landing', () => {
+  const s = State.createGameState(makePlayers(2));
+  const [p1, p2] = s.players;
+
+  // p2 owns nantou (and entire central region for 1.5x monopoly)
+  s.properties.taichung = { ownerId: 'p2', level: 0 };
+  s.properties.changhua = { ownerId: 'p2', level: 0 };
+  s.properties.nantou = { ownerId: 'p2', level: 1 };
+  s.properties.yunlin = { ownerId: 'p2', level: 0 };
+  const expectedRent = State.calcRent(s, 'nantou'); // round(500 * 1.5) = 750
+
+  // Case 1: p1 starts at hualien, chooses nantou with 2 steps -> passes through nantou and pays rent
+  p1.nodeId = 'hualien';
+  p1.prevNodeId = 'yilan';
+  p1.cash = 2000;
+  p2.cash = 1000;
+  Engine.rollDice(s, seqRng([0.2])); // 2 steps
+  const step1 = Engine.stepOnce(s, 'nantou');
+  assert.equal(step1.status, 'moved');
+  assert.equal(p1.nodeId, 'nantou');
+  assert.ok(step1.passToll);
+  assert.equal(step1.passToll.ok, true);
+  assert.equal(step1.passToll.rent, expectedRent);
+  assert.equal(p1.cash, 2000 - expectedRent);
+  assert.equal(p2.cash, 1000 + expectedRent);
+
+  const step2 = Engine.stepOnce(s);
+  assert.equal(step2.status, 'arrived');
+  assert.equal(p1.nodeId, 'taichung');
+
+  // Case 2: Landing directly on nantou (1 step) does NOT trigger passToll in stepOnce
+  p1.nodeId = 'hualien';
+  p1.prevNodeId = 'yilan';
+  p1.cash = 2000;
+  Engine.rollDice(s, seqRng([0.0])); // 1 step
+  const landStep = Engine.stepOnce(s, 'nantou');
+  assert.equal(landStep.status, 'arrived');
+  assert.equal(landStep.passToll, null);
+  assert.equal(p1.cash, 2000);
+  const landing = Engine.resolveLanding(s);
+  assert.equal(landing.type, 'rent');
+  assert.equal(p1.cash, 2000 - expectedRent);
+
+  // Case 3: Roadblock on nantou stops player there -> no passToll, only resolveLanding
+  p1.nodeId = 'hualien';
+  p1.prevNodeId = 'yilan';
+  p1.cash = 2000;
+  s.roadblocks.nantou = 'p2';
+  Engine.rollDice(s, seqRng([0.4])); // 3 steps
+  const rbStep = Engine.stepOnce(s, 'nantou');
+  assert.equal(rbStep.status, 'arrived');
+  assert.equal(rbStep.hitRoadblock, true);
+  assert.equal(rbStep.passToll, null);
+  assert.equal(p1.cash, 2000);
+
+  // Case 4: Unowned or self-owned nantou does not trigger passToll
+  s.properties.nantou = { ownerId: null, level: 0 };
+  p1.nodeId = 'hualien';
+  p1.prevNodeId = 'yilan';
+  Engine.rollDice(s, seqRng([0.2]));
+  assert.equal(Engine.stepOnce(s, 'nantou').passToll, null);
+
+  s.properties.nantou = { ownerId: 'p1', level: 0 };
+  p1.nodeId = 'hualien';
+  p1.prevNodeId = 'yilan';
+  Engine.rollDice(s, seqRng([0.2]));
+  assert.equal(Engine.stepOnce(s, 'nantou').passToll, null);
+
+  // Case 5: Insufficient cash on pass-through pauses in DEBT with stepsRemaining preserved
+  s.properties.nantou = { ownerId: 'p2', level: 1 };
+  p1.nodeId = 'hualien';
+  p1.prevNodeId = 'yilan';
+  p1.cash = 100;
+  Engine.rollDice(s, seqRng([0.2])); // 2 steps
+  const debtStep = Engine.stepOnce(s, 'nantou');
+  assert.equal(debtStep.status, 'debt');
+  assert.equal(s.phase, 'DEBT');
+  assert.equal(s.stepsRemaining, 1);
+  assert.ok(debtStep.passToll);
+  assert.equal(debtStep.passToll.ok, false);
+  assert.equal(s.pendingDebt.amount, expectedRent);
+});
+
 

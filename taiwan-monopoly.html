@@ -1214,7 +1214,7 @@ body {
   filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.45));
 }
 
-</style>
+  </style>
 </head>
 <body>
   <!-- 開局設定視窗 -->
@@ -1299,7 +1299,6 @@ body {
 
   <!-- 依相依順序載入腳本 -->
   <script>
-/* === data/taiwan-paths.js === */
 /*
  * Simplified real Taiwan 22-county/city SVG map data.
  * Source: g0v/twgeojson (twCounty2010merge.topo.json), projected north-up into 820x920.
@@ -1625,9 +1624,8 @@ body {
   }
 })(typeof window !== "undefined" ? window : globalThis);
 
-</script>
+  </script>
   <script>
-/* === data/board.js === */
 (function (global) {
   'use strict';
 
@@ -2096,9 +2094,8 @@ body {
   }
 })(typeof window !== 'undefined' ? window : globalThis);
 
-</script>
+  </script>
   <script>
-/* === data/cards.js === */
 (function (global) {
   'use strict';
 
@@ -2332,9 +2329,8 @@ body {
   }
 })(typeof window !== 'undefined' ? window : globalThis);
 
-</script>
+  </script>
   <script>
-/* === js/state.js === */
 (function (global) {
   'use strict';
 
@@ -2430,6 +2426,7 @@ body {
       activePlayerId: players[0].id,
       stepsRemaining: 0,
       lastDice: null,
+      turnStartNodeId: null,
       pendingDebt: null,
       winnerId: null,
       players,
@@ -2517,6 +2514,21 @@ body {
       }
     }
 
+    // Zhongheng branch can only be entered when starting the turn stopped at taichung or hualien
+    if (player.nodeId === 'taichung' || player.nodeId === 'hualien') {
+      const canEnterBranch = Boolean(
+        state.lastDice &&
+          state.stepsRemaining === state.lastDice.total &&
+          state.turnStartNodeId === player.nodeId
+      );
+      if (!canEnterBranch) {
+        const nonBranch = candidates.filter((edge) => edge.kind !== 'branch');
+        if (nonBranch.length > 0) {
+          candidates = nonBranch;
+        }
+      }
+    }
+
     return candidates.map((edge) => ({
       to: edge.to,
       cost: edge.cost,
@@ -2546,9 +2558,8 @@ body {
   }
 })(typeof window !== 'undefined' ? window : globalThis);
 
-</script>
+  </script>
   <script>
-/* === js/engine.js === */
 (function (global) {
   'use strict';
 
@@ -2614,6 +2625,7 @@ body {
     }
 
     state.lastDice = { die1, die2, total, usedDouble, usedChoose };
+    state.turnStartNodeId = player.nodeId;
     state.stepsRemaining = total;
     state.phase = 'MOVING';
 
@@ -2651,19 +2663,19 @@ body {
   function stepOnce(state, targetNodeId) {
     const player = getActivePlayer(state);
     if (!player) {
-      return { status: 'arrived', passedStart: false, farePaid: 0, hitRoadblock: false };
+      return { status: 'arrived', passedStart: false, farePaid: 0, hitRoadblock: false, passToll: null };
     }
 
     if (state.stepsRemaining <= 0) {
       state.phase = 'ACTION';
-      return { status: 'arrived', passedStart: false, farePaid: 0, hitRoadblock: false };
+      return { status: 'arrived', passedStart: false, farePaid: 0, hitRoadblock: false, passToll: null };
     }
 
     const options = State.getAvailableNextEdges(state, player.id);
     if (options.length === 0) {
       state.stepsRemaining = 0;
       state.phase = 'ACTION';
-      return { status: 'arrived', passedStart: false, farePaid: 0, hitRoadblock: false };
+      return { status: 'arrived', passedStart: false, farePaid: 0, hitRoadblock: false, passToll: null };
     }
 
     let chosenEdge = null;
@@ -2676,6 +2688,7 @@ body {
           passedStart: false,
           farePaid: 0,
           hitRoadblock: false,
+          passToll: null,
           options,
         };
       }
@@ -2686,6 +2699,7 @@ body {
         passedStart: false,
         farePaid: 0,
         hitRoadblock: false,
+        passToll: null,
         options,
       };
     } else {
@@ -2697,6 +2711,7 @@ body {
           passedStart: false,
           farePaid: 0,
           hitRoadblock: false,
+          passToll: null,
           options,
         };
       }
@@ -2729,16 +2744,46 @@ body {
         farePaid,
         hitRoadblock: true,
         blockedBy,
+        passToll: null,
       };
     }
 
     if (state.stepsRemaining === 0) {
       state.phase = 'ACTION';
-      return { status: 'arrived', passedStart, farePaid, hitRoadblock: false };
+      return { status: 'arrived', passedStart, farePaid, hitRoadblock: false, passToll: null };
+    }
+
+    // Nantou charges rent on pass-through (only when continuing past it; landing charges in resolveLanding)
+    let passToll = null;
+    if (chosenEdge.to === 'nantou') {
+      const nantouProp = state.properties && state.properties.nantou;
+      if (nantouProp && nantouProp.ownerId && nantouProp.ownerId !== player.id) {
+        const rent = State.calcRent(state, 'nantou');
+        const owner = getPlayerById(state, nantouProp.ownerId);
+        const settlement = settleDebtOrBankrupt(state, rent, nantouProp.ownerId);
+        passToll = {
+          nodeId: 'nantou',
+          name: BOARD.NODES.nantou ? BOARD.NODES.nantou.name : '南投縣',
+          ownerId: nantouProp.ownerId,
+          ownerName: owner ? owner.name : null,
+          rent,
+          ok: settlement.ok,
+          pendingDebt: settlement.pendingDebt || null,
+        };
+        if (!settlement.ok) {
+          return {
+            status: 'debt',
+            passedStart,
+            farePaid,
+            hitRoadblock: false,
+            passToll,
+          };
+        }
+      }
     }
 
     state.phase = 'MOVING';
-    return { status: 'moved', passedStart, farePaid, hitRoadblock: false };
+    return { status: 'moved', passedStart, farePaid, hitRoadblock: false, passToll };
   }
 
   function travelToIsland(state, islandId) {
@@ -3274,6 +3319,7 @@ body {
     state.activePlayerId = state.players[nextIndex].id;
     state.stepsRemaining = 0;
     state.lastDice = null;
+    state.turnStartNodeId = null;
     state.pendingDebt = null;
     state.phase = 'READY';
 
@@ -3310,9 +3356,8 @@ body {
   }
 })(typeof window !== 'undefined' ? window : globalThis);
 
-</script>
+  </script>
   <script>
-/* === js/ui.js === */
 (function (global) {
   'use strict';
 
@@ -4662,6 +4707,13 @@ body {
         )
         .join('');
 
+      const specialRuleNote =
+        node.id === 'nantou'
+          ? '<br />⛰️ <strong>中橫要道：</strong>有地主時，其他玩家路過即須支付過路費。'
+          : node.id === 'taichung' || node.id === 'hualien'
+            ? '<br />🛣️ <strong>中橫起點：</strong>停在此處後，下回合出發可選擇走中橫前往南投縣。'
+            : '';
+
       openModal(
         titleId,
         `
@@ -4669,7 +4721,7 @@ body {
           <p class="modal-desc">
             區域：<strong style="color:${escapeHtml(region.color)}">${escapeHtml(region.name)}</strong><br />
             擁有者：<strong>${owner ? `${escapeHtml(owner.token)} ${escapeHtml(owner.name)}${monopoly ? '（獨佔 1.5x）' : ''}` : '尚未售出'}</strong><br />
-            地價：${formatMoney(node.price)} • 升級費：${formatMoney(node.upgradeCost)}／級${owner ? ` • 目前過路費：<strong>${formatMoney(curRent)}</strong>` : ''}
+            地價：${formatMoney(node.price)} • 升級費：${formatMoney(node.upgradeCost)}／級${owner ? ` • 目前過路費：<strong>${formatMoney(curRent)}</strong>` : ''}${specialRuleNote}
           </p>
           <table class="property-list-table">
             <thead><tr><th>等級</th><th>基礎過路費</th></tr></thead>
@@ -5051,9 +5103,8 @@ body {
   }
 })(typeof window !== 'undefined' ? window : globalThis);
 
-</script>
+  </script>
   <script>
-/* === js/main.js === */
 (function () {
   'use strict';
 
@@ -5407,6 +5458,25 @@ body {
       addLog(`${player.name} 在「${blockedName}」被擋路柵欄攔下！`);
     }
 
+    if (res.passToll) {
+      if (res.passToll.ok) {
+        UI.showToast(
+          `路過${res.passToll.name}，支付過路費 -${UI.formatMoney(res.passToll.rent)} 給 ${res.passToll.ownerName}`,
+          'loss'
+        );
+        addLog(
+          `${player.name} 路過${res.passToll.name}，支付過路費 ${UI.formatMoney(res.passToll.rent)} 給 ${res.passToll.ownerName}。`
+        );
+      } else if (res.status === 'debt') {
+        addLog(
+          `${player.name} 路過${res.passToll.name}，欠 ${res.passToll.ownerName} 過路費 ${UI.formatMoney(res.passToll.rent)}，需籌措現金。`
+        );
+        renderAll({ movingPlayerId: player.id });
+        openDebtIfPending();
+        return;
+      }
+    }
+
     renderAll({ movingPlayerId: player.id });
 
     if (res.status === 'moved') {
@@ -5475,11 +5545,20 @@ body {
             debt.recipients
           );
           if (settled.ok) {
-            state.phase = 'ACTION';
             UI.closeModal();
             UI.showToast(`已清償債務 -${UI.formatMoney(debt.amount)}`, 'loss');
             addLog(`${player.name} 湊足資金，清償債務 ${UI.formatMoney(debt.amount)}。`);
-            renderAll();
+            if (state.stepsRemaining > 0) {
+              state.phase = 'MOVING';
+              renderAll({ movingPlayerId: player.id });
+              stepTimer = setTimeout(() => {
+                stepTimer = null;
+                runNextStep();
+              }, STEP_MS);
+            } else {
+              state.phase = 'ACTION';
+              renderAll();
+            }
             return;
           }
         }
@@ -5781,6 +5860,6 @@ body {
   });
 })();
 
-</script>
+  </script>
 </body>
 </html>
