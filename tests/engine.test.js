@@ -815,4 +815,185 @@ test('headless multi-turn CPU simulation finishes cleanly with no soft-locks acr
   }
 });
 
+function createMockStorage() {
+  const store = new Map();
+  return {
+    getItem(key) {
+      return store.has(key) ? store.get(key) : null;
+    },
+    setItem(key, value) {
+      store.set(key, String(value));
+    },
+  };
+}
+
+test('State save constants and formatSaveTimestamp format local YYYY/MM/DD HH:mm', () => {
+  assert.equal(State.SAVE_STORAGE_KEY, 'taiwan_monopoly_saves_v1');
+  assert.equal(State.SAVE_SLOT_COUNT, 5);
+  const formatted = State.formatSaveTimestamp(new Date(2026, 11, 29, 9, 5));
+  assert.equal(formatted, '2026/12/29 09:05');
+});
+
+test('State.buildSaveSummary builds headline and playersLine including bankrupt players', () => {
+  const s = State.createGameState([
+    { id: 'p1', name: '阿明', color: '#e05a47', token: 'nezha', isCpu: false },
+    { id: 'p2', name: '電腦•孫悟空', color: '#d9822b', token: 'wukong', isCpu: true },
+    { id: 'p3', name: '小美', color: '#2b82c9', token: 'bull_king', isCpu: false },
+  ]);
+  s.turnNumber = 14;
+  s.players[0].nodeId = 'taipei';
+  s.players[0].cash = 10000;
+  s.properties.taipei = { ownerId: 'p1', level: 0 };
+  s.players[2].bankrupt = true;
+
+  const summary = State.buildSaveSummary(s);
+  assert.equal(summary.turnNumber, 14);
+  assert.equal(summary.activePlayerName, '阿明');
+  assert.equal(summary.activeLocationName, '台北市');
+  assert.equal(summary.headline, '第 14 回合 • 輪到：阿明（台北市）');
+  assert.equal(
+    summary.playersLine,
+    '阿明 $13,600(1地) • 電腦•孫悟空 $15,000(0地) • 小美（已破產）'
+  );
+});
+
+test('State.saveToSlot fills 5 slots sequentially, returns FULL on 6th save, overwrites explicit slot, and refills cleared slot', () => {
+  const storage = createMockStorage();
+  const basePlayers = [
+    { id: 'p1', name: '阿明', color: '#e05a47', token: 'nezha', isCpu: false },
+    { id: 'p2', name: '電腦•孫悟空', color: '#d9822b', token: 'wukong', isCpu: true },
+  ];
+
+  for (let i = 0; i < 5; i++) {
+    const s = State.createGameState(basePlayers);
+    s.turnNumber = i + 1;
+    const res = State.saveToSlot(s, {
+      storage,
+      now: new Date(2026, 11, 29, 10, i),
+    });
+    assert.equal(res.ok, true);
+    assert.equal(res.slotIndex, i);
+  }
+
+  const s6 = State.createGameState(basePlayers);
+  s6.turnNumber = 99;
+  const fullRes = State.saveToSlot(s6, { storage, now: new Date(2026, 11, 29, 10, 5) });
+  assert.equal(fullRes.ok, false);
+  assert.equal(fullRes.reason, 'FULL');
+  assert.equal(fullRes.slots.length, 5);
+  assert.deepEqual(
+    fullRes.slots.map((slot) => slot.summary.turnNumber),
+    [1, 2, 3, 4, 5]
+  );
+
+  const overwriteRes = State.saveToSlot(s6, {
+    slotIndex: 2,
+    storage,
+    now: new Date(2026, 11, 29, 10, 6),
+  });
+  assert.equal(overwriteRes.ok, true);
+  assert.equal(overwriteRes.slotIndex, 2);
+  assert.deepEqual(
+    overwriteRes.slots.map((slot) => slot.summary.turnNumber),
+    [1, 2, 99, 4, 5]
+  );
+
+  const cleared = State.clearSaveSlot(1, storage);
+  assert.equal(cleared.ok, true);
+  assert.equal(cleared.slots[1], null);
+
+  const sRefill = State.createGameState(basePlayers);
+  sRefill.turnNumber = 42;
+  const refillRes = State.saveToSlot(sRefill, { storage });
+  assert.equal(refillRes.ok, true);
+  assert.equal(refillRes.slotIndex, 1);
+  assert.equal(refillRes.slots[1].summary.turnNumber, 42);
+});
+
+test('State.loadFromSlot isolates saved snapshot from post-load mutations', () => {
+  const storage = createMockStorage();
+  const s = State.createGameState([
+    { id: 'p1', name: '阿明', color: '#e05a47', token: 'nezha', isCpu: false },
+    { id: 'p2', name: '小美', color: '#2b82c9', token: 'wukong', isCpu: false },
+  ]);
+  s.players[0].cash = 12345;
+  s.players[0].nodeId = 'taichung';
+  const initialChanceLen = s.decks.chance.draw.length;
+
+  State.saveToSlot(s, { storage });
+  const loaded1 = State.loadFromSlot(0, storage);
+  assert.equal(loaded1.ok, true);
+
+  loaded1.state.players[0].cash = 0;
+  loaded1.state.players[0].nodeId = 'kaohsiung';
+  loaded1.state.properties.taipei = { ownerId: 'p1', level: 4 };
+  loaded1.state.decks.chance.draw.pop();
+
+  const loaded2 = State.loadFromSlot(0, storage);
+  assert.equal(loaded2.ok, true);
+  assert.equal(loaded2.state.players[0].cash, 12345);
+  assert.equal(loaded2.state.players[0].nodeId, 'taichung');
+  assert.equal(loaded2.state.properties.taipei.ownerId, null);
+  assert.equal(loaded2.state.properties.taipei.level, 0);
+  assert.equal(loaded2.state.decks.chance.draw.length, initialChanceLen);
+});
+
+test('State save/load handles corrupted JSON and throwing localStorage via in-memory fallback', () => {
+  const badJsonStorage = {
+    getItem: () => '{bad json',
+    setItem: () => {},
+  };
+  assert.deepEqual(State.listSaveSlots(badJsonStorage), [null, null, null, null, null]);
+
+  const partialCorruptStorage = {
+    getItem: () => JSON.stringify([{ slotIndex: 0, state: null }, 'corrupt']),
+    setItem: () => {},
+  };
+  assert.deepEqual(State.listSaveSlots(partialCorruptStorage), [null, null, null, null, null]);
+
+  const throwingStorage = {
+    getItem() {
+      throw new Error('SecurityError');
+    },
+    setItem() {
+      throw new Error('QuotaExceededError');
+    },
+  };
+  const s = State.createGameState([
+    { id: 'p1', name: '阿明', color: '#e05a47', token: 'nezha', isCpu: false },
+    { id: 'p2', name: '小美', color: '#2b82c9', token: 'wukong', isCpu: false },
+  ]);
+  s.turnNumber = 7;
+
+  const saved = State.saveToSlot(s, { storage: throwingStorage });
+  assert.equal(saved.ok, true);
+  const listed = State.listSaveSlots(throwingStorage);
+  assert.equal(listed[0].summary.turnNumber, 7);
+  const loaded = State.loadFromSlot(0, throwingStorage);
+  assert.equal(loaded.ok, true);
+  assert.equal(loaded.state.turnNumber, 7);
+  const cleared = State.clearSaveSlot(0, throwingStorage);
+  assert.equal(cleared.ok, true);
+  assert.equal(cleared.slots[0], null);
+});
+
+test('State.cloneGameState normalizes ACTION->READY, caps log to 60, backfills missing properties, and validates players', () => {
+  const s = State.createGameState([
+    { id: 'p1', name: '阿明', color: '#e05a47', token: 'nezha', isCpu: false },
+    { id: 'p2', name: '小美', color: '#2b82c9', token: 'wukong', isCpu: false },
+  ]);
+  s.phase = 'ACTION';
+  s.log = Array.from({ length: 85 }, (_, i) => `log-${i}`);
+  delete s.properties.taipei;
+
+  const cloned = State.cloneGameState(s);
+  assert.equal(cloned.phase, 'READY');
+  assert.equal(cloned.log.length, 60);
+  assert.equal(cloned.log[0], 'log-25');
+  assert.equal(cloned.log[59], 'log-84');
+  assert.deepEqual(cloned.properties.taipei, { ownerId: null, level: 0 });
+  assert.throws(() => State.cloneGameState({ players: [] }), /Invalid game state/);
+});
+
+
 
