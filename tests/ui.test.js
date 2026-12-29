@@ -177,3 +177,20 @@ test('js/main.js defines CPU_THINK_MS = 2000, updates SVG dice via UI.updateDieF
   assert.ok(src.includes('Engine.chooseCpuDebtAction'));
   assert.ok(src.includes('is-cpu-clicking'));
 });
+
+test('taiwan-monopoly.html single-file bundle is synced, self-contained, and preserves $ templates', () => {
+  const bundlePath = path.resolve(__dirname, '../taiwan-monopoly.html');
+  const bundle = fs.readFileSync(bundlePath, 'utf8');
+
+  assert.ok(bundle.includes('id="order-modal"'), 'bundle missing #order-modal');
+  assert.ok(bundle.includes('id="human-count-group"'), 'bundle missing #human-count-group');
+  assert.ok(bundle.includes('rollTurnOrder'), 'bundle missing rollTurnOrder');
+  assert.ok(bundle.includes('DIE_PIPS'), 'bundle missing DIE_PIPS');
+  assert.ok(bundle.includes('CPU_THINK_MS'), 'bundle missing CPU_THINK_MS');
+  assert.ok(
+    bundle.includes('return `$${num.toLocaleString('),
+    'bundle corrupted $$ in formatMoney'
+  );
+  assert.ok(!/<script\s+[^>]*src=/i.test(bundle), 'bundle must not contain external <script src=');
+  assert.ok(!/<link\s+[^>]*rel=["']stylesheet["']/i.test(bundle), 'bundle must not contain external stylesheet links');
+});

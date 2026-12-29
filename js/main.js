@@ -1035,7 +1035,25 @@
     UI.renderSetupRows(selectedHumanCount);
   }
 
+  function bindCpuInputGuard() {
+    document.addEventListener(
+      'click',
+      (evt) => {
+        if (!evt.isTrusted || !isCpuActive()) return;
+        const target = evt.target && evt.target.closest
+          ? evt.target.closest('#turn-panel button, #action-modal button, #action-modal select')
+          : null;
+        if (!target) return;
+        if (target.matches('[data-action="restart"]')) return;
+        evt.preventDefault();
+        evt.stopImmediatePropagation();
+      },
+      true
+    );
+  }
+
   document.addEventListener('DOMContentLoaded', () => {
+    bindCpuInputGuard();
     bindSetupEvents();
   });
 })();

@@ -1157,7 +1157,7 @@
     // 1. Turn panel
     const turnPanel = document.getElementById('turn-panel');
     if (turnPanel && activePlayer) {
-      currentActiveIsCpu = Boolean(activePlayer.isCpu);
+      currentActiveIsCpu = Boolean(activePlayer.isCpu && state.phase !== 'GAME_OVER');
       turnPanel.classList.toggle('is-cpu-acting', currentActiveIsCpu);
 
       const dice = state.lastDice || { die1: null, die2: null, total: null, usedDouble: false };
@@ -1283,7 +1283,7 @@
       turnPanel.innerHTML = `
         <div class="turn-header-bar">
           <span class="turn-round-pill">第 ${state.turnNumber} 回合</span>
-          <span class="turn-player-pill" style="color:${escapeHtml(activePlayer.color)}">輪到：${escapeHtml(activePlayer.name)}${activePlayer.isCpu ? '（電腦思考中）' : ''}</span>
+          <span class="turn-player-pill" style="color:${escapeHtml(activePlayer.color)}">輪到：${escapeHtml(activePlayer.name)}${currentActiveIsCpu ? '（電腦思考中）' : ''}</span>
         </div>
         <div class="dice-stage">
           <div class="dice-row" style="display:flex;gap:8px;align-items:center;">
@@ -1416,10 +1416,8 @@
     modal.setAttribute('aria-labelledby', titleId);
     modal.setAttribute('aria-hidden', 'false');
     modal.classList.remove('hidden');
-    modal.classList.toggle(
-      'is-cpu-acting',
-      Boolean(currentActiveIsCpu && !(options && options.dismissible))
-    );
+    const cpuLocked = Boolean(currentActiveIsCpu && !(options && options.dismissible));
+    modal.classList.toggle('is-cpu-acting', cpuLocked);
     if (app) app.setAttribute('inert', '');
 
     if (options && options.dismissible) {
@@ -1443,9 +1441,11 @@
       };
     }
 
-    const firstBtn = modal.querySelector('button:not(:disabled)');
-    if (firstBtn && typeof firstBtn.focus === 'function') {
-      firstBtn.focus();
+    if (!cpuLocked) {
+      const firstBtn = modal.querySelector('button:not(:disabled)');
+      if (firstBtn && typeof firstBtn.focus === 'function') {
+        firstBtn.focus();
+      }
     }
   }
 
