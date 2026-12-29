@@ -773,7 +773,115 @@
     return { activePlayerId: state.activePlayerId };
   }
 
+  function rollTurnOrder(participants, rng) {
+    if (!Array.isArray(participants) || participants.length === 0) {
+      return { entries: [], orderedConfigs: [] };
+    }
+    if (participants.length > 6) {
+      throw new Error('rollTurnOrder supports at most 6 participants');
+    }
+
+    const rand = typeof rng === 'function' ? rng : Math.random;
+    const pool = [1, 2, 3, 4, 5, 6];
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      const tmp = pool[i];
+      pool[i] = pool[j];
+      pool[j] = tmp;
+    }
+
+    const entries = participants.map((cfg, idx) => ({
+      ...cfg,
+      orderRoll: pool[idx],
+      rank: 0,
+    }));
+
+    const sortedIndices = entries
+      .map((_, idx) => idx)
+      .sort((a, b) => entries[b].orderRoll - entries[a].orderRoll);
+
+    const orderedConfigs = sortedIndices.map((entryIdx, rankIdx) => {
+      const rank = rankIdx + 1;
+      entries[entryIdx].rank = rank;
+      return {
+        ...entries[entryIdx],
+        id: `p${rank}`,
+      };
+    });
+
+    return { entries, orderedConfigs };
+  }
+
+  function chooseCpuTurnStartAction(state) {
+    const player = getActivePlayer(state);
+    if (!player) return 'roll';
+    if (player.islandStay) return 'spin-wheel';
+    if (player.inJail) return 'skip-jail';
+    return 'roll';
+  }
+
+  function chooseCpuEdge(state, options) {
+    if (!Array.isArray(options) || options.length === 0) return null;
+    const affordable = options.filter((opt) => opt && opt.affordable);
+    if (affordable.length === 0) return null;
+    const mainEdge = affordable.find((opt) => opt.kind === 'main');
+    return mainEdge ? mainEdge.to : affordable[0].to;
+  }
+
+  function chooseCpuLandingDecision(state, landing) {
+    if (!landing || !landing.type) return null;
+    if (landing.type === 'unowned_property') {
+      return landing.canAfford ? 'buy' : 'skip';
+    }
+    if (landing.type === 'own_property') {
+      if (landing.level >= CONFIG.maxLevel) return 'ok';
+      return landing.canUpgrade ? 'upgrade' : 'skip';
+    }
+    if (landing.type === 'port' || landing.type === 'airport') {
+      return 'stay';
+    }
+    if (landing.type === 'rent' || landing.type === 'tax') {
+      return landing.ok === false ? null : 'ok';
+    }
+    if (landing.type === 'chance' || landing.type === 'fate') {
+      return 'confirm';
+    }
+    return null;
+  }
+
+  function chooseCpuDebtAction(state) {
+    const player = getActivePlayer(state);
+    if (!player || !state || !state.properties) {
+      return { action: 'bankrupt', nodeId: null };
+    }
+
+    const ownedIds = Object.keys(state.properties).filter(
+      (id) => state.properties[id].ownerId === player.id
+    );
+    if (ownedIds.length === 0) {
+      return { action: 'bankrupt', nodeId: null };
+    }
+
+    let cheapestId = ownedIds[0];
+    let cheapestVal = State.calcSellValue(cheapestId, state.properties[cheapestId].level);
+    for (let i = 1; i < ownedIds.length; i++) {
+      const id = ownedIds[i];
+      const val = State.calcSellValue(id, state.properties[id].level);
+      if (val < cheapestVal) {
+        cheapestVal = val;
+        cheapestId = id;
+      }
+    }
+
+    return { action: 'sell', nodeId: cheapestId };
+  }
+
   const Engine = {
+    rollTurnOrder,
+    chooseCpuTurnStartAction,
+    chooseCpuEdge,
+    chooseCpuLandingDecision,
+    chooseCpuDebtAction,
     rollDice,
     payBailAndRoll,
     skipTurnInJail,

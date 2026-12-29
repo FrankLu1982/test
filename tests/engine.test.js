@@ -509,4 +509,175 @@ test('nantou charges pass-through rent (including monopoly) when passed mid-move
   assert.equal(s.pendingDebt.amount, expectedRent);
 });
 
+test('createGameState sets player.isCpu boolean defaulting to false', () => {
+  const s = State.createGameState([
+    { id: 'p1', name: '玩家1', color: '#e05a47', token: 'nezha' },
+    { id: 'p2', name: '電腦•孫悟空', color: '#d9822b', token: 'wukong', isCpu: true },
+    { id: 'p3', name: '玩家3', color: '#2b82c9', token: 'bull_king', isCpu: false },
+  ]);
+  assert.equal(s.players[0].isCpu, false);
+  assert.equal(s.players[1].isCpu, true);
+  assert.equal(s.players[2].isCpu, false);
+});
+
+test('Engine.rollTurnOrder guarantees strictly distinct 1..6 rolls and descending orderedConfigs', () => {
+  const participants = [
+    { id: 'p1', name: '玩家1', color: '#e05a47', token: 'nezha', isCpu: false },
+    { id: 'p2', name: '電腦•孫悟空', color: '#d9822b', token: 'wukong', isCpu: true },
+    { id: 'p3', name: '電腦•牛魔王', color: '#2b82c9', token: 'bull_king', isCpu: true },
+    { id: 'p4', name: '電腦•豬八戒', color: '#2f9e66', token: 'bajie', isCpu: true },
+  ];
+
+  for (let t = 0; t < 50; t++) {
+    const res = Engine.rollTurnOrder(participants);
+    assert.equal(res.entries.length, 4);
+    assert.equal(res.orderedConfigs.length, 4);
+
+    const rolls = res.entries.map((e) => e.orderRoll);
+    assert.equal(new Set(rolls).size, 4, `rolls must be distinct: ${rolls}`);
+    for (const r of rolls) {
+      assert.ok(Number.isInteger(r) && r >= 1 && r <= 6);
+    }
+
+    assert.deepEqual(
+      res.entries.map((e) => e.name),
+      participants.map((p) => p.name)
+    );
+
+    for (let i = 0; i < res.orderedConfigs.length; i++) {
+      assert.equal(res.orderedConfigs[i].id, `p${i + 1}`);
+      assert.equal(res.orderedConfigs[i].rank, i + 1);
+      if (i > 0) {
+        assert.ok(res.orderedConfigs[i - 1].orderRoll > res.orderedConfigs[i].orderRoll);
+      }
+    }
+
+    for (const entry of res.entries) {
+      const matched = res.orderedConfigs.find((c) => c.name === entry.name);
+      assert.ok(matched);
+      assert.equal(entry.rank, matched.rank);
+      assert.equal(entry.orderRoll, matched.orderRoll);
+    }
+  }
+
+  for (const val of [0, 0.999]) {
+    const res = Engine.rollTurnOrder(participants, () => val);
+    const rolls = res.entries.map((e) => e.orderRoll);
+    assert.equal(new Set(rolls).size, 4, `constant rng=${val} produced duplicate rolls: ${rolls}`);
+    for (let i = 1; i < res.orderedConfigs.length; i++) {
+      assert.ok(res.orderedConfigs[i - 1].orderRoll > res.orderedConfigs[i].orderRoll);
+    }
+  }
+});
+
+test('Engine.chooseCpuTurnStartAction chooses spin-wheel, skip-jail, or roll', () => {
+  const s = State.createGameState(makePlayers(2));
+  const p1 = s.players[0];
+
+  assert.equal(Engine.chooseCpuTurnStartAction(s), 'roll');
+
+  p1.inJail = true;
+  assert.equal(Engine.chooseCpuTurnStartAction(s), 'skip-jail');
+
+  p1.islandStay = 'penghu';
+  assert.equal(Engine.chooseCpuTurnStartAction(s), 'spin-wheel');
+
+  p1.inJail = false;
+  assert.equal(Engine.chooseCpuTurnStartAction(s), 'spin-wheel');
+});
+
+test('Engine.chooseCpuEdge prefers affordable main ring edge and falls back cleanly at nantou', () => {
+  const s = State.createGameState(makePlayers(2));
+
+  const taichungOptions = [
+    { to: 'nantou', cost: 0, label: '中橫往南投縣', kind: 'branch', affordable: true },
+    { to: 'chance_3', cost: 0, label: '環島往機會', kind: 'main', affordable: true },
+  ];
+  assert.equal(Engine.chooseCpuEdge(s, taichungOptions), 'chance_3');
+
+  const unaffordableMain = [
+    { to: 'chance_3', cost: 99999, label: '環島往機會', kind: 'main', affordable: false },
+    { to: 'nantou', cost: 0, label: '中橫往南投縣', kind: 'branch', affordable: true },
+  ];
+  assert.equal(Engine.chooseCpuEdge(s, unaffordableMain), 'nantou');
+
+  const nantouOptions = [
+    { to: 'taichung', cost: 0, label: '往台中市', kind: 'branch', affordable: true },
+    { to: 'hualien', cost: 0, label: '往花蓮縣', kind: 'branch', affordable: true },
+  ];
+  assert.equal(Engine.chooseCpuEdge(s, nantouOptions), 'taichung');
+
+  assert.equal(Engine.chooseCpuEdge(s, []), null);
+  assert.equal(
+    Engine.chooseCpuEdge(s, [
+      { to: 'taichung', cost: 500, label: '往台中市', kind: 'branch', affordable: false },
+    ]),
+    null
+  );
+});
+
+test('Engine.chooseCpuLandingDecision handles buy, upgrade, stay, ok, confirm, and null', () => {
+  const s = State.createGameState(makePlayers(2));
+
+  assert.equal(
+    Engine.chooseCpuLandingDecision(s, { type: 'unowned_property', canAfford: true }),
+    'buy'
+  );
+  assert.equal(
+    Engine.chooseCpuLandingDecision(s, { type: 'unowned_property', canAfford: false }),
+    'skip'
+  );
+
+  assert.equal(
+    Engine.chooseCpuLandingDecision(s, { type: 'own_property', level: 1, canUpgrade: true }),
+    'upgrade'
+  );
+  assert.equal(
+    Engine.chooseCpuLandingDecision(s, { type: 'own_property', level: 1, canUpgrade: false }),
+    'skip'
+  );
+  assert.equal(
+    Engine.chooseCpuLandingDecision(s, {
+      type: 'own_property',
+      level: State.CONFIG.maxLevel,
+      canUpgrade: false,
+    }),
+    'ok'
+  );
+
+  assert.equal(Engine.chooseCpuLandingDecision(s, { type: 'port' }), 'stay');
+  assert.equal(Engine.chooseCpuLandingDecision(s, { type: 'airport' }), 'stay');
+  assert.equal(Engine.chooseCpuLandingDecision(s, { type: 'rent', ok: true }), 'ok');
+  assert.equal(Engine.chooseCpuLandingDecision(s, { type: 'tax', ok: true }), 'ok');
+  assert.equal(Engine.chooseCpuLandingDecision(s, { type: 'rent', ok: false }), null);
+  assert.equal(Engine.chooseCpuLandingDecision(s, { type: 'tax', ok: false }), null);
+  assert.equal(Engine.chooseCpuLandingDecision(s, { type: 'chance' }), 'confirm');
+  assert.equal(Engine.chooseCpuLandingDecision(s, { type: 'fate' }), 'confirm');
+  assert.equal(Engine.chooseCpuLandingDecision(s, { type: 'start' }), null);
+  assert.equal(Engine.chooseCpuLandingDecision(s, { type: 'rest' }), null);
+  assert.equal(Engine.chooseCpuLandingDecision(s, { type: 'jail' }), null);
+  assert.equal(Engine.chooseCpuLandingDecision(s, { type: 'island' }), null);
+});
+
+test('Engine.chooseCpuDebtAction sells lowest sellValue property first, or declares bankruptcy', () => {
+  const s = State.createGameState(makePlayers(2));
+  assert.deepEqual(Engine.chooseCpuDebtAction(s), { action: 'bankrupt', nodeId: null });
+
+  s.properties.taipei = { ownerId: 'p1', level: 0 };
+  s.properties.yunlin = { ownerId: 'p1', level: 0 };
+  s.properties.miaoli = { ownerId: 'p1', level: 1 };
+  s.properties.keelung = { ownerId: 'p2', level: 0 };
+
+  assert.deepEqual(Engine.chooseCpuDebtAction(s), { action: 'sell', nodeId: 'yunlin' });
+
+  s.properties.yunlin.ownerId = null;
+  assert.deepEqual(Engine.chooseCpuDebtAction(s), { action: 'sell', nodeId: 'miaoli' });
+
+  s.properties.miaoli.ownerId = null;
+  assert.deepEqual(Engine.chooseCpuDebtAction(s), { action: 'sell', nodeId: 'taipei' });
+
+  s.properties.taipei.ownerId = null;
+  assert.deepEqual(Engine.chooseCpuDebtAction(s), { action: 'bankrupt', nodeId: null });
+});
+
 

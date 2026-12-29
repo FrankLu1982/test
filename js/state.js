@@ -55,6 +55,7 @@
       name: cfg.name || `玩家${index + 1}`,
       color: cfg.color || '#e05a47',
       token: cfg.token || `token_${index + 1}`,
+      isCpu: Boolean(cfg.isCpu),
       cash: startCash,
       nodeId: 'start',
       prevNodeId: null,
