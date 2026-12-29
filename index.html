@@ -13,28 +13,40 @@
       <header class="setup-header">
         <span class="setup-badge" aria-hidden="true">🇹🇼 環島桌遊</span>
         <h1 id="setup-title" class="setup-title">台灣環島大富翁</h1>
-        <p class="setup-subtitle">選擇 2 至 4 位玩家，挑選 Q 版神話角色（哪吒、孫悟空、牛魔王、豬八戒），踏上 22 縣市環島之旅。</p>
+        <p class="setup-subtitle">先選總遊玩人數與真人人數，不足名額將自動由電腦補齊，接著擲骰決定出手順序。</p>
       </header>
 
       <div class="setup-section">
-        <span class="setup-label" id="player-count-label">玩家人數</span>
-        <div class="player-count-group" role="group" aria-labelledby="player-count-label">
-          <button type="button" class="count-btn active" data-count="2" aria-pressed="true">2 人</button>
-          <button type="button" class="count-btn" data-count="3" aria-pressed="false">3 人</button>
-          <button type="button" class="count-btn" data-count="4" aria-pressed="false">4 人</button>
+        <span class="setup-label" id="total-count-label">總遊玩人數</span>
+        <div id="total-count-group" class="player-count-group" role="group" aria-labelledby="total-count-label">
+          <button type="button" class="count-btn active" data-total-count="2" aria-pressed="true">2 人</button>
+          <button type="button" class="count-btn" data-total-count="3" aria-pressed="false">3 人</button>
+          <button type="button" class="count-btn" data-total-count="4" aria-pressed="false">4 人</button>
         </div>
       </div>
 
       <div class="setup-section">
-        <span class="setup-label">玩家與 Q 版角色設定（名稱／代表色／角色）</span>
+        <span class="setup-label" id="human-count-label">真人玩家人數</span>
+        <div id="human-count-group" class="player-count-group human-count-group" role="group" aria-labelledby="human-count-label">
+          <button type="button" class="count-btn active" data-human-count="1" aria-pressed="true">1 人</button>
+          <button type="button" class="count-btn" data-human-count="2" aria-pressed="false">2 人</button>
+        </div>
+        <p id="setup-summary-hint" class="setup-summary-hint">真人 1 位 ＋ 電腦 1 位（自動分配未選角色）</p>
+      </div>
+
+      <div class="setup-section">
+        <span class="setup-label">真人玩家與 Q 版角色設定（名稱／代表色／角色）</span>
         <div id="setup-players-list" class="setup-players-list"></div>
       </div>
 
       <div class="setup-footer">
-        <button type="button" id="start-game-btn" class="btn btn-primary btn-lg">開始環島之旅</button>
+        <button type="button" id="start-game-btn" class="btn btn-primary btn-lg">下一步：擲骰決定順序 ▸</button>
       </div>
     </div>
   </div>
+
+  <!-- 擲骰決定順序視窗 -->
+  <div id="order-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="order-title" aria-hidden="true"></div>
 
   <!-- 主遊戲畫面 -->
   <div id="game-app" class="game-app hidden" aria-hidden="true">

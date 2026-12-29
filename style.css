@@ -1362,3 +1362,274 @@ body {
   pointer-events: none;
   filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.45));
 }
+
+/* ==========================================================================
+   擬真台灣 SVG 骰子、兩段式開局、決定順序橫列與電腦操作高亮
+   ========================================================================== */
+
+.die-face {
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border: none;
+  border-radius: 11px;
+  background: transparent;
+  box-shadow: 0 5px 12px rgba(8, 38, 56, 0.24);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 0;
+  transition: transform 0.2s ease, opacity 0.2s ease, box-shadow 0.2s ease;
+}
+
+.die-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  border-radius: 11px;
+}
+
+.die-face.is-idle {
+  opacity: 0.82;
+  transform: rotate(-8deg);
+  filter: saturate(0.88);
+}
+
+.setup-summary-hint {
+  margin: 8px 0 0;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--accent-primary);
+  text-align: center;
+}
+
+.human-count-group {
+  grid-template-columns: repeat(var(--human-count-cols, 2), minmax(0, 1fr));
+}
+
+.count-btn:focus-visible {
+  outline: 3px solid #ffd166;
+  outline-offset: 2px;
+}
+
+.dice-choice-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 6px;
+  font-size: 0.9rem;
+}
+
+.dice-choice-btn .die-svg {
+  width: 44px;
+  height: 44px;
+}
+
+.dice-choice-btn:focus-visible {
+  outline: 3px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
+.cpu-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  background: #e0f2fe;
+  color: #0369a1;
+  border: 1px solid #bae6fd;
+  white-space: nowrap;
+}
+
+.human-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  background: #dcfce7;
+  color: #166534;
+  border: 1px solid #bbf7d0;
+  white-space: nowrap;
+}
+
+/* 決定順序畫面（所有參賽者強制並排單一橫列） */
+.order-card {
+  max-width: 760px;
+}
+
+.order-header {
+  text-align: center;
+  margin-bottom: 18px;
+}
+
+.order-participants-row {
+  display: grid;
+  grid-template-columns: repeat(var(--contender-count, 4), minmax(0, 1fr));
+  gap: 12px;
+  align-items: stretch;
+  margin: 10px 0 20px;
+}
+
+.order-contender {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 8px 12px;
+  border-radius: var(--radius-md);
+  background: #f3f9fb;
+  border: 2px solid rgba(13, 92, 118, 0.16);
+  text-align: center;
+  min-width: 0;
+  transition: transform 0.24s ease, border-color 0.24s ease, box-shadow 0.24s ease, background 0.24s ease;
+}
+
+.order-contender.is-first {
+  background: linear-gradient(160deg, #fffdf0 0%, #fef3c7 100%);
+  border-color: #f59e0b;
+  box-shadow: 0 8px 20px rgba(245, 158, 11, 0.28);
+  transform: translateY(-4px);
+}
+
+.order-die-wrap {
+  min-height: 58px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  perspective: 520px;
+}
+
+.order-avatar-ring {
+  width: 74px;
+  height: 74px;
+  border-radius: 50%;
+  border: 3.5px solid var(--accent-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  box-shadow: 0 4px 10px rgba(15, 23, 42, 0.16);
+}
+
+.order-avatar-svg {
+  width: 68px;
+  height: 68px;
+  display: block;
+}
+
+.order-contender-name {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: var(--text-main);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.order-rank-badge {
+  min-height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--text-muted);
+  background: rgba(14, 78, 104, 0.08);
+}
+
+.order-contender.is-first .order-rank-badge {
+  background: #f59e0b;
+  color: #ffffff;
+}
+
+.order-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+/* 電腦回合防誤觸鎖定（保留重新開始按鈕可點）與點擊高亮動畫 */
+.is-cpu-acting button:not([data-action="restart"]),
+.is-cpu-acting select {
+  pointer-events: none;
+}
+
+.is-cpu-clicking {
+  position: relative;
+  z-index: 5;
+  outline: 4px solid #f59e0b !important;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px rgba(245, 158, 11, 0.28), 0 8px 20px rgba(14, 116, 144, 0.28) !important;
+  transform: scale(0.97) !important;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.is-cpu-clicking::after {
+  content: "🤖 點選";
+  position: absolute;
+  top: -14px;
+  right: -6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #0f172a;
+  color: #fef08a;
+  font-size: 0.72rem;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  pointer-events: none;
+}
+
+@media (max-width: 600px) {
+  .order-card {
+    padding: 16px 12px;
+  }
+
+  .order-participants-row {
+    gap: 6px;
+  }
+
+  .order-contender {
+    padding: 10px 4px 8px;
+    gap: 5px;
+  }
+
+  .order-avatar-ring {
+    width: 52px;
+    height: 52px;
+    border-width: 2.5px;
+  }
+
+  .order-avatar-svg {
+    width: 46px;
+    height: 46px;
+  }
+
+  .order-die-wrap .die-face {
+    width: 42px;
+    height: 42px;
+  }
+
+  .order-contender-name {
+    font-size: 0.76rem;
+  }
+
+  .order-rank-badge {
+    font-size: 0.68rem;
+    padding: 2px 5px;
+  }
+}
+

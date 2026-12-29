@@ -845,9 +845,282 @@
     return configs;
   }
 
+  // Taiwanese traditional die pip layout (64x64 viewBox): 1 (enlarged) and 4 are red; 2/3/5/6 are dark charcoal
+  const DIE_PIPS = {
+    1: [{ cx: 32, cy: 32, r: 8.5, isRed: true }],
+    2: [
+      { cx: 19, cy: 19, r: 5.5, isRed: false },
+      { cx: 45, cy: 45, r: 5.5, isRed: false },
+    ],
+    3: [
+      { cx: 19, cy: 19, r: 5.5, isRed: false },
+      { cx: 32, cy: 32, r: 5.5, isRed: false },
+      { cx: 45, cy: 45, r: 5.5, isRed: false },
+    ],
+    4: [
+      { cx: 19, cy: 19, r: 5.5, isRed: true },
+      { cx: 45, cy: 19, r: 5.5, isRed: true },
+      { cx: 19, cy: 45, r: 5.5, isRed: true },
+      { cx: 45, cy: 45, r: 5.5, isRed: true },
+    ],
+    5: [
+      { cx: 19, cy: 19, r: 5.5, isRed: false },
+      { cx: 45, cy: 19, r: 5.5, isRed: false },
+      { cx: 32, cy: 32, r: 5.5, isRed: false },
+      { cx: 19, cy: 45, r: 5.5, isRed: false },
+      { cx: 45, cy: 45, r: 5.5, isRed: false },
+    ],
+    6: [
+      { cx: 19, cy: 16.5, r: 5.2, isRed: false },
+      { cx: 45, cy: 16.5, r: 5.2, isRed: false },
+      { cx: 19, cy: 32, r: 5.2, isRed: false },
+      { cx: 45, cy: 32, r: 5.2, isRed: false },
+      { cx: 19, cy: 47.5, r: 5.2, isRed: false },
+      { cx: 45, cy: 47.5, r: 5.2, isRed: false },
+    ],
+  };
+
+  function isValidDieValue(value) {
+    return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 6;
+  }
+
+  function renderDieSvg(value) {
+    const face = isValidDieValue(value) ? value : 1;
+    const pips = DIE_PIPS[face] || DIE_PIPS[1];
+    const pipsHtml = pips
+      .map((pip) => {
+        const fill = pip.isRed ? '#dc2626' : '#1e293b';
+        const rim = pip.isRed ? '#991b1b' : '#0f172a';
+        return `<circle cx="${pip.cx}" cy="${pip.cy}" r="${pip.r}" fill="${fill}" stroke="${rim}" stroke-width="0.9"/><circle cx="${(pip.cx - pip.r * 0.28).toFixed(1)}" cy="${(pip.cy - pip.r * 0.28).toFixed(1)}" r="${(pip.r * 0.22).toFixed(1)}" fill="#ffffff" opacity="0.28"/>`;
+      })
+      .join('');
+
+    return `<svg class="die-svg" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><rect x="2" y="2" width="60" height="60" rx="13" fill="#d7e1e8" stroke="#9fb3c2" stroke-width="2"/><rect x="3.5" y="2.5" width="57" height="55" rx="11.5" fill="#fbfdff" stroke="#ffffff" stroke-width="1.5"/><rect x="6.5" y="6.5" width="51" height="48" rx="9" fill="#f3f7fa" opacity="0.72"/><circle cx="32" cy="31" r="24" fill="#e9f0f5" opacity="0.32"/><path d="M12 7 H52" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity="0.9"/>${pipsHtml}</svg>`;
+  }
+
+  function renderDieFace(value, opts) {
+    const options = opts || {};
+    const valid = isValidDieValue(value);
+    const isIdle = Boolean(options.idle || !valid);
+    const cls = ['die-face'];
+    if (options.extraClass) cls.push(options.extraClass);
+    if (options.rolling) cls.push('is-rolling');
+    if (isIdle && !options.rolling) cls.push('is-idle');
+    const ariaLabel = valid && !options.idle ? `骰子 ${value} 點` : '待擲骰子';
+    const dataVal = valid ? String(value) : '';
+    return `<span class="${cls.join(' ')}" role="img" aria-label="${escapeHtml(ariaLabel)}" data-die-value="${dataVal}">${renderDieSvg(valid ? value : 1)}</span>`;
+  }
+
+  function updateDieFace(el, value, opts) {
+    if (!el) return;
+    const options = opts || {};
+    const valid = isValidDieValue(value);
+    const isIdle = Boolean(options.idle || !valid);
+    el.innerHTML = renderDieSvg(valid ? value : 1);
+    el.setAttribute('data-die-value', valid ? String(value) : '');
+    el.setAttribute('aria-label', valid && !options.idle ? `骰子 ${value} 點` : '待擲骰子');
+    el.classList.toggle('is-rolling', Boolean(options.rolling));
+    el.classList.toggle('is-idle', isIdle && !options.rolling);
+  }
+
+  function buildSetupParticipants(totalCount, humanConfigs) {
+    const clampedTotal = Math.max(2, Math.min(4, Math.floor(Number(totalCount) || 2)));
+    const sourceHumans = Array.isArray(humanConfigs) ? humanConfigs : [];
+    const humans = sourceHumans.slice(0, clampedTotal).map((cfg, idx) => {
+      const fallback = DEFAULT_PLAYERS[idx] || DEFAULT_PLAYERS[0];
+      const ch = getCharacter(cfg && cfg.token ? cfg.token : fallback.token);
+      const rawName = cfg && cfg.name ? String(cfg.name).trim() : '';
+      return {
+        id: `p${idx + 1}`,
+        name: rawName || ch.name,
+        color: cfg && cfg.color ? cfg.color : fallback.color,
+        token: ch.id,
+        isCpu: false,
+      };
+    });
+
+    const usedTokens = new Set(humans.map((h) => h.token));
+    const availableChars = CHARACTERS.filter((ch) => !usedTokens.has(ch.id));
+    const neededCpus = Math.max(0, clampedTotal - humans.length);
+    const cpus = [];
+
+    for (let i = 0; i < neededCpus; i++) {
+      const ch = availableChars[i] || CHARACTERS[(humans.length + i) % CHARACTERS.length];
+      cpus.push({
+        id: `p${humans.length + i + 1}`,
+        name: `電腦•${ch.name}`,
+        color: ch.color,
+        token: ch.id,
+        isCpu: true,
+      });
+    }
+
+    return humans.concat(cpus);
+  }
+
+  function renderHumanCountButtons(totalCount, selectedHumanCount) {
+    const clampedTotal = Math.max(2, Math.min(4, Math.floor(Number(totalCount) || 2)));
+    const clampedHuman = Math.max(
+      1,
+      Math.min(clampedTotal, Math.floor(Number(selectedHumanCount) || 1))
+    );
+    const cpuCount = clampedTotal - clampedHuman;
+
+    const group = document.getElementById('human-count-group');
+    if (group) {
+      group.style.setProperty('--human-count-cols', String(clampedTotal));
+      let html = '';
+      for (let n = 1; n <= clampedTotal; n++) {
+        const isActive = n === clampedHuman;
+        html += `<button type="button" class="count-btn${isActive ? ' active' : ''}" data-human-count="${n}" aria-pressed="${isActive ? 'true' : 'false'}">${n} 人</button>`;
+      }
+      group.innerHTML = html;
+    }
+
+    const hint = document.getElementById('setup-summary-hint');
+    if (hint) {
+      hint.textContent =
+        cpuCount > 0
+          ? `真人 ${clampedHuman} 位 ＋ 電腦 ${cpuCount} 位（自動分配未選角色）`
+          : `真人 ${clampedHuman} 位（全真人同樂對戰）`;
+    }
+
+    return clampedHuman;
+  }
+
+  function showOrderModal(participants, callbacks) {
+    const orderModal = document.getElementById('order-modal');
+    const setupModal = document.getElementById('setup-modal');
+    const gameApp = document.getElementById('game-app');
+    if (!orderModal) return;
+
+    const list = Array.isArray(participants) ? participants : [];
+    const cb = callbacks || {};
+
+    const contendersHtml = list
+      .map((p, idx) => {
+        const ch = getCharacter(p.token);
+        const typeBadge = p.isCpu
+          ? '<span class="cpu-pill">🤖 電腦</span>'
+          : '<span class="human-pill">👤 真人</span>';
+        return `
+          <div class="order-contender" data-order-index="${idx}">
+            <div class="order-die-wrap">
+              ${renderDieFace(null, { idle: true })}
+            </div>
+            <div class="order-avatar-ring" style="border-color:${escapeHtml(p.color)};background:${escapeHtml(ch.bg)}">
+              ${renderCharacterAvatar(p.token, { className: 'order-avatar-svg', size: 68 })}
+            </div>
+            <div class="order-contender-name">${escapeHtml(p.name)}</div>
+            ${typeBadge}
+            <div class="order-rank-badge" data-order-rank>待擲骰</div>
+          </div>
+        `;
+      })
+      .join('');
+
+    orderModal.innerHTML = `
+      <div class="modal-card order-card">
+        <header class="order-header">
+          <span class="setup-badge" aria-hidden="true">🎲 決定順序</span>
+          <h2 id="order-title" class="setup-title">擲骰決定出手順序</h2>
+          <p id="order-subtitle" class="setup-subtitle">按下「開始」後每人頭上的骰子同時轉動，點數必定不重複，最大者先手出發！</p>
+        </header>
+        <div class="order-participants-row" style="--contender-count:${list.length}">
+          ${contendersHtml}
+        </div>
+        <div class="order-footer">
+          <button type="button" class="btn btn-secondary" data-action="order-back">← 返回設定</button>
+          <button type="button" class="btn btn-primary btn-lg" data-action="order-roll">🎲 開始</button>
+          <button type="button" class="btn btn-primary btn-lg hidden" data-action="order-confirm">開始環島之旅 ▸</button>
+        </div>
+      </div>
+    `;
+
+    if (setupModal) {
+      setupModal.classList.add('hidden');
+      setupModal.setAttribute('aria-hidden', 'true');
+    }
+    if (gameApp) {
+      gameApp.classList.add('hidden');
+      gameApp.setAttribute('aria-hidden', 'true');
+    }
+    orderModal.classList.remove('hidden');
+    orderModal.setAttribute('aria-hidden', 'false');
+
+    const backBtn = orderModal.querySelector('[data-action="order-back"]');
+    const rollBtn = orderModal.querySelector('[data-action="order-roll"]');
+    const confirmBtn = orderModal.querySelector('[data-action="order-confirm"]');
+
+    if (backBtn) {
+      backBtn.addEventListener('click', () => {
+        if (typeof cb.onBack === 'function') cb.onBack();
+      });
+    }
+    if (rollBtn) {
+      rollBtn.addEventListener('click', () => {
+        rollBtn.disabled = true;
+        if (backBtn) backBtn.disabled = true;
+        if (typeof cb.onRollStart === 'function') cb.onRollStart();
+      });
+      if (typeof rollBtn.focus === 'function') rollBtn.focus();
+    }
+    if (confirmBtn) {
+      confirmBtn.addEventListener('click', () => {
+        if (typeof cb.onConfirmStart === 'function') cb.onConfirmStart();
+      });
+    }
+  }
+
+  function revealOrderResults(orderResult) {
+    const orderModal = document.getElementById('order-modal');
+    if (!orderModal || !orderResult || !Array.isArray(orderResult.entries)) return;
+
+    const cards = orderModal.querySelectorAll('.order-contender');
+    for (let i = 0; i < orderResult.entries.length; i++) {
+      const entry = orderResult.entries[i];
+      const card = cards[i];
+      if (!card) continue;
+      const dieEl = card.querySelector('.die-face');
+      updateDieFace(dieEl, entry.orderRoll, { rolling: false, idle: false });
+      const rankEl = card.querySelector('[data-order-rank]');
+      if (rankEl) {
+        rankEl.textContent =
+          entry.rank === 1 ? '👑 第 1 順位' : `第 ${entry.rank} 順位`;
+      }
+      card.classList.toggle('is-first', entry.rank === 1);
+    }
+
+    const subtitle = orderModal.querySelector('#order-subtitle');
+    if (subtitle && Array.isArray(orderResult.orderedConfigs) && orderResult.orderedConfigs[0]) {
+      const first = orderResult.orderedConfigs[0];
+      subtitle.textContent = `順序決定完成！${first.name} 擲出 ${first.orderRoll} 點，取得第 1 順位先手出發！`;
+    }
+
+    const rollBtn = orderModal.querySelector('[data-action="order-roll"]');
+    const backBtn = orderModal.querySelector('[data-action="order-back"]');
+    const confirmBtn = orderModal.querySelector('[data-action="order-confirm"]');
+    if (rollBtn) rollBtn.classList.add('hidden');
+    if (backBtn) backBtn.disabled = false;
+    if (confirmBtn) {
+      confirmBtn.classList.remove('hidden');
+      if (typeof confirmBtn.focus === 'function') confirmBtn.focus();
+    }
+  }
+
+  function hideOrderModal() {
+    const orderModal = document.getElementById('order-modal');
+    if (!orderModal) return;
+    orderModal.classList.add('hidden');
+    orderModal.setAttribute('aria-hidden', 'true');
+    orderModal.innerHTML = '';
+  }
+
   function showSetup() {
     const setupModal = document.getElementById('setup-modal');
     const gameApp = document.getElementById('game-app');
+    currentActiveIsCpu = false;
+    hideOrderModal();
     if (setupModal) {
       setupModal.classList.remove('hidden');
       setupModal.setAttribute('aria-hidden', 'false');
@@ -861,6 +1134,7 @@
   function showGameApp() {
     const setupModal = document.getElementById('setup-modal');
     const gameApp = document.getElementById('game-app');
+    hideOrderModal();
     if (setupModal) {
       setupModal.classList.add('hidden');
       setupModal.setAttribute('aria-hidden', 'true');
@@ -883,21 +1157,27 @@
     // 1. Turn panel
     const turnPanel = document.getElementById('turn-panel');
     if (turnPanel && activePlayer) {
-      const dice = state.lastDice || { die1: '?', die2: null, total: null, usedDouble: false };
+      currentActiveIsCpu = Boolean(activePlayer.isCpu);
+      turnPanel.classList.toggle('is-cpu-acting', currentActiveIsCpu);
+
+      const dice = state.lastDice || { die1: null, die2: null, total: null, usedDouble: false };
       const showTwoDice = Boolean(
         dice.usedDouble ||
           dice.die2 != null ||
           (state.phase === 'READY' && !activePlayer.islandStay && activePlayer.doubleDiceTurns > 0)
       );
-      const rollingCls = flags.isRolling ? ' is-rolling' : '';
       const die1Display =
         flags.isRolling && flags.rollingDie1 != null ? flags.rollingDie1 : dice.die1;
       const die2Display =
-        flags.isRolling && flags.rollingDie2 != null
-          ? flags.rollingDie2
-          : dice.die2 != null
-            ? dice.die2
-            : '?';
+        flags.isRolling && flags.rollingDie2 != null ? flags.rollingDie2 : dice.die2;
+      const die1Html = renderDieFace(die1Display, {
+        rolling: Boolean(flags.isRolling),
+        idle: !flags.isRolling && !isValidDieValue(die1Display),
+      });
+      const die2Html = renderDieFace(die2Display, {
+        rolling: Boolean(flags.isRolling),
+        idle: !flags.isRolling && !isValidDieValue(die2Display),
+      });
       const totalHtml =
         dice.total != null && !flags.isRolling
           ? `<span class="dice-total">前進 ${dice.total} 格</span>`
@@ -997,15 +1277,18 @@
 
       const locName = currentNode ? currentNode.name : '未知';
       const activeChar = getCharacter(activePlayer.token);
+      const cpuBadgeHtml = activePlayer.isCpu
+        ? '<span class="cpu-pill">🤖 電腦</span>'
+        : '';
       turnPanel.innerHTML = `
         <div class="turn-header-bar">
           <span class="turn-round-pill">第 ${state.turnNumber} 回合</span>
-          <span class="turn-player-pill" style="color:${escapeHtml(activePlayer.color)}">輪到：${escapeHtml(activePlayer.name)}</span>
+          <span class="turn-player-pill" style="color:${escapeHtml(activePlayer.color)}">輪到：${escapeHtml(activePlayer.name)}${activePlayer.isCpu ? '（電腦思考中）' : ''}</span>
         </div>
         <div class="dice-stage">
           <div class="dice-row" style="display:flex;gap:8px;align-items:center;">
-            <span class="die-face${rollingCls}">${die1Display}</span>
-            ${showTwoDice ? `<span class="die-face${rollingCls}">${die2Display}</span>` : ''}
+            ${die1Html}
+            ${showTwoDice ? die2Html : ''}
           </div>
           ${totalHtml}
         </div>
@@ -1016,6 +1299,7 @@
           <div class="active-avatar-details">
             <div class="active-avatar-title-row">
               <span class="active-player-name">${escapeHtml(activePlayer.name)}</span>
+              ${cpuBadgeHtml}
               <span class="active-char-tag">${escapeHtml(activeChar.name)}</span>
             </div>
             <span class="active-char-epithet">${escapeHtml(activeChar.title)}</span>
@@ -1063,6 +1347,7 @@
           const netWorth = State.calcPlayerNetWorth(state, p.id);
           const isActive = activePlayer && activePlayer.id === p.id;
           const pills = [];
+          if (p.isCpu) pills.push('<span class="cpu-pill">🤖 電腦</span>');
           if (p.bankrupt) pills.push('<span class="player-status-pill">破產</span>');
           if (!p.bankrupt && p.inJail)
             pills.push('<span class="player-status-pill jail">留置中</span>');
@@ -1113,6 +1398,7 @@
 
   let modalDismissCleanup = null;
   let wheelSpinTimer = null;
+  let currentActiveIsCpu = false;
 
   function openModal(titleId, innerHtml, options) {
     const modal = document.getElementById('action-modal');
@@ -1130,6 +1416,10 @@
     modal.setAttribute('aria-labelledby', titleId);
     modal.setAttribute('aria-hidden', 'false');
     modal.classList.remove('hidden');
+    modal.classList.toggle(
+      'is-cpu-acting',
+      Boolean(currentActiveIsCpu && !(options && options.dismissible))
+    );
     if (app) app.setAttribute('inert', '');
 
     if (options && options.dismissible) {
@@ -1172,6 +1462,7 @@
     }
     if (!modal) return;
     modal.classList.add('hidden');
+    modal.classList.remove('is-cpu-acting');
     modal.setAttribute('aria-hidden', 'true');
     modal.removeAttribute('aria-labelledby');
     modal.innerHTML = '';
@@ -1731,7 +2022,7 @@
     const btns = [1, 2, 3, 4, 5, 6]
       .map(
         (n) =>
-          `<button type="button" class="dice-choice-btn" data-pick="${n}">${n}</button>`
+          `<button type="button" class="dice-choice-btn" data-pick="${n}" aria-label="選擇 ${n} 點">${renderDieSvg(n)}<span>${n} 點</span></button>`
       )
       .join('');
     openModal(
@@ -1812,7 +2103,7 @@
     });
   }
 
-  function showWheelModal(state, islandId, spinFn, onComplete) {
+  function showWheelModal(state, islandId, spinFn, onComplete, onSpinDone) {
     const { BOARD } = getDeps();
     const wheel = BOARD.ISLAND_WHEELS && BOARD.ISLAND_WHEELS[islandId];
     if (!wheel) return;
@@ -1903,6 +2194,9 @@
         spinBtn.classList.add('hidden');
         confirmBtn.classList.remove('hidden');
         confirmBtn.focus();
+        if (typeof onSpinDone === 'function') {
+          onSpinDone(chosenSegment);
+        }
       }, 3450);
     });
 
@@ -1918,9 +2212,18 @@
     CHARACTERS,
     getCharacter,
     renderCharacterAvatar,
+    DIE_PIPS,
+    renderDieSvg,
+    renderDieFace,
+    updateDieFace,
     formatMoney,
     renderSetupRows,
     readSetupConfigs,
+    buildSetupParticipants,
+    renderHumanCountButtons,
+    showOrderModal,
+    revealOrderResults,
+    hideOrderModal,
     showSetup,
     showGameApp,
     renderMap,

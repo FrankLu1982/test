@@ -71,3 +71,91 @@ test('turnPanel layout places large avatar showcase below dice-stage and above p
     `expected view-properties (${propBtnIdx}) before players-list (${playersListIdx})`
   );
 });
+
+test('UI.DIE_PIPS and UI.renderDieFace render Taiwanese red 1/4 and dark 2/3/5/6 SVG pip dice', () => {
+  const UI = require(UI_PATH);
+
+  assert.ok(UI.DIE_PIPS && typeof UI.DIE_PIPS === 'object');
+  for (let face = 1; face <= 6; face++) {
+    const pips = UI.DIE_PIPS[face];
+    assert.ok(Array.isArray(pips), `missing pips for face ${face}`);
+    assert.equal(pips.length, face, `face ${face} should have ${face} pips`);
+    const shouldBeRed = face === 1 || face === 4;
+    for (const pip of pips) {
+      assert.equal(pip.isRed, shouldBeRed, `face ${face} pip isRed mismatch`);
+      assert.equal(typeof pip.cx, 'number');
+      assert.equal(typeof pip.cy, 'number');
+      assert.equal(typeof pip.r, 'number');
+    }
+  }
+  assert.ok(UI.DIE_PIPS[1][0].r >= 7.5, 'face 1 pip must be enlarged');
+
+  const face4 = UI.renderDieFace(4);
+  assert.ok(face4.includes('<svg'));
+  assert.ok(face4.includes('role="img"'));
+  assert.ok(face4.includes('aria-label="骰子 4 點"'));
+  assert.ok(face4.includes('data-die-value="4"'));
+  assert.ok(face4.includes('#dc2626'), 'face 4 should use red pips');
+
+  const face6 = UI.renderDieFace(6);
+  assert.ok(face6.includes('<svg'));
+  assert.ok(face6.includes('role="img"'));
+  assert.ok(face6.includes('aria-label="骰子 6 點"'));
+  assert.ok(face6.includes('data-die-value="6"'));
+  assert.ok(face6.includes('#1e293b'), 'face 6 should use dark pips');
+
+  const idleDie = UI.renderDieFace(null, { idle: true });
+  assert.ok(idleDie.includes('is-idle'));
+  assert.ok(idleDie.includes('aria-label="待擲骰子"'));
+  assert.ok(idleDie.includes('<svg'));
+});
+
+test('UI.buildSetupParticipants auto-fills CPUs with unused characters and clamps human count', () => {
+  const UI = require(UI_PATH);
+
+  const four = UI.buildSetupParticipants(4, [
+    { name: '阿明', color: '#2f9e66', token: 'bajie' },
+  ]);
+  assert.equal(four.length, 4);
+  assert.deepEqual(
+    { name: four[0].name, color: four[0].color, token: four[0].token, isCpu: four[0].isCpu },
+    { name: '阿明', color: '#2f9e66', token: 'bajie', isCpu: false }
+  );
+  assert.deepEqual(
+    four.slice(1).map((p) => p.isCpu),
+    [true, true, true]
+  );
+  assert.deepEqual(
+    four.slice(1).map((p) => p.token),
+    ['nezha', 'wukong', 'bull_king']
+  );
+  assert.deepEqual(
+    four.slice(1).map((p) => p.name),
+    ['電腦•哪吒', '電腦•孫悟空', '電腦•牛魔王']
+  );
+
+  const clamped = UI.buildSetupParticipants(2, [
+    { name: 'H1', color: '#111111', token: 'nezha' },
+    { name: 'H2', color: '#222222', token: 'wukong' },
+    { name: 'H3', color: '#333333', token: 'bull_king' },
+  ]);
+  assert.equal(clamped.length, 2);
+  assert.deepEqual(
+    clamped.map((p) => ({ name: p.name, isCpu: p.isCpu })),
+    [
+      { name: 'H1', isCpu: false },
+      { name: 'H2', isCpu: false },
+    ]
+  );
+});
+
+test('index.html exposes total/human count groups and order-modal dialog', () => {
+  const htmlPath = path.resolve(__dirname, '../index.html');
+  const html = fs.readFileSync(htmlPath, 'utf8');
+
+  assert.ok(html.includes('id="total-count-group"'));
+  assert.ok(html.includes('id="human-count-group"'));
+  assert.ok(html.includes('id="order-modal"'));
+  assert.ok(/id="order-modal"[^>]*role="dialog"/.test(html));
+  assert.ok(/id="order-modal"[^>]*aria-modal="true"/.test(html));
+});
