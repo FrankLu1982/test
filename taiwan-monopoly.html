@@ -661,11 +661,16 @@ body {
   font-weight: 800;
   color: var(--text-main);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  white-space: nowrap;
+  gap: 4px 6px;
+}
+
+.player-card-name > span:first-child {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .player-card-stats {
@@ -683,12 +688,14 @@ body {
 }
 
 .player-status-pill {
+  flex-shrink: 0;
   font-size: 0.68rem;
   font-weight: 700;
   padding: 1px 6px;
   border-radius: 999px;
   background: #fee2e2;
   color: #991b1b;
+  white-space: nowrap;
 }
 
 .player-status-pill.jail {
@@ -1440,6 +1447,7 @@ body {
 }
 
 .cpu-pill {
+  flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   gap: 2px;
@@ -1454,6 +1462,7 @@ body {
 }
 
 .human-pill {
+  flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   gap: 2px;
@@ -1601,42 +1610,54 @@ body {
 }
 
 @media (max-width: 600px) {
+  #order-modal.modal-overlay {
+    padding: 12px 6px;
+  }
+
   .order-card {
-    padding: 16px 12px;
+    padding: 14px 8px;
   }
 
   .order-participants-row {
-    gap: 6px;
+    gap: 4px;
   }
 
   .order-contender {
-    padding: 10px 4px 8px;
-    gap: 5px;
+    padding: 8px 3px 8px;
+    gap: 4px;
   }
 
   .order-avatar-ring {
-    width: 52px;
-    height: 52px;
+    width: 48px;
+    height: 48px;
     border-width: 2.5px;
   }
 
   .order-avatar-svg {
-    width: 46px;
-    height: 46px;
-  }
-
-  .order-die-wrap .die-face {
     width: 42px;
     height: 42px;
   }
 
+  .order-die-wrap .die-face {
+    width: 40px;
+    height: 40px;
+  }
+
   .order-contender-name {
-    font-size: 0.76rem;
+    font-size: 0.72rem;
+  }
+
+  .order-contender .cpu-pill,
+  .order-contender .human-pill {
+    font-size: 0.58rem;
+    padding: 1px 4px;
   }
 
   .order-rank-badge {
-    font-size: 0.68rem;
-    padding: 2px 5px;
+    max-width: 100%;
+    font-size: 0.62rem;
+    padding: 2px 4px;
+    line-height: 1.25;
   }
 }
 

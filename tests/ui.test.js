@@ -194,3 +194,326 @@ test('taiwan-monopoly.html single-file bundle is synced, self-contained, and pre
   assert.ok(!/<script\s+[^>]*src=/i.test(bundle), 'bundle must not contain external <script src=');
   assert.ok(!/<link\s+[^>]*rel=["']stylesheet["']/i.test(bundle), 'bundle must not contain external stylesheet links');
 });
+
+test('style.css prevents clipping player status pills and scales order-modal pills on narrow mobile viewports', () => {
+  const cssPath = path.resolve(__dirname, '../style.css');
+  const css = fs.readFileSync(cssPath, 'utf8');
+
+  const cardNameBlock = css.match(/\.player-card-name\s*\{[^}]*\}/);
+  assert.ok(cardNameBlock, '.player-card-name block missing');
+  assert.ok(cardNameBlock[0].includes('flex-wrap: wrap'), '.player-card-name should wrap pills cleanly');
+
+  assert.ok(
+    /\.player-card-name\s*>\s*span:first-child\s*\{[^}]*text-overflow:\s*ellipsis/.test(css),
+    'name span inside .player-card-name should truncate with ellipsis'
+  );
+  assert.ok(
+    /\.player-status-pill[^}]*flex-shrink:\s*0/.test(css),
+    '.player-status-pill should not shrink'
+  );
+
+  const mobileIdx = css.indexOf('@media (max-width: 600px)');
+  assert.ok(mobileIdx !== -1, 'mobile @media (max-width: 600px) block missing');
+  const mobileCss = css.slice(mobileIdx);
+  assert.ok(
+    mobileCss.includes('#order-modal'),
+    'mobile media query should tighten #order-modal overlay padding'
+  );
+  assert.ok(
+    mobileCss.includes('.order-contender .cpu-pill'),
+    'mobile media query should scale down .order-contender .cpu-pill'
+  );
+  assert.ok(
+    mobileCss.includes('.order-rank-badge') && mobileCss.includes('max-width: 100%'),
+    'mobile media query should constrain .order-rank-badge within contender card'
+  );
+});
+
+test('UI.updateDieFace updates SVG markup, data-die-value, aria-label, and rolling/idle classes in place', () => {
+  const UI = require(UI_PATH);
+
+  const attrs = new Map();
+  const classes = new Set(['is-idle']);
+  const stubEl = {
+    innerHTML: '',
+    setAttribute(k, v) {
+      attrs.set(k, String(v));
+    },
+    getAttribute(k) {
+      return attrs.get(k);
+    },
+    classList: {
+      toggle(cls, force) {
+        if (force) classes.add(cls);
+        else classes.delete(cls);
+      },
+      contains(cls) {
+        return classes.has(cls);
+      },
+    },
+  };
+
+  UI.updateDieFace(stubEl, 4, { rolling: true });
+  assert.ok(stubEl.innerHTML.includes('<svg'));
+  assert.ok(stubEl.innerHTML.includes('#dc2626'));
+  assert.equal(stubEl.getAttribute('data-die-value'), '4');
+  assert.equal(stubEl.getAttribute('aria-label'), '骰子 4 點');
+  assert.equal(stubEl.classList.contains('is-rolling'), true);
+  assert.equal(stubEl.classList.contains('is-idle'), false);
+
+  UI.updateDieFace(stubEl, null, { idle: true });
+  assert.equal(stubEl.getAttribute('data-die-value'), '');
+  assert.equal(stubEl.getAttribute('aria-label'), '待擲骰子');
+  assert.equal(stubEl.classList.contains('is-rolling'), false);
+  assert.equal(stubEl.classList.contains('is-idle'), true);
+
+  UI.updateDieFace(stubEl, 6, { rolling: false, idle: false });
+  assert.ok(stubEl.innerHTML.includes('#1e293b'));
+  assert.equal(stubEl.getAttribute('data-die-value'), '6');
+  assert.equal(stubEl.getAttribute('aria-label'), '骰子 6 點');
+  assert.equal(stubEl.classList.contains('is-rolling'), false);
+  assert.equal(stubEl.classList.contains('is-idle'), false);
+});
+
+test('UI.renderHumanCountButtons clamps selected count, renders aria-pressed buttons, and updates hint', () => {
+  const UI = require(UI_PATH);
+  const prevDoc = global.document;
+
+  const props = new Map();
+  const groupEl = {
+    innerHTML: '',
+    style: {
+      setProperty(k, v) {
+        props.set(k, v);
+      },
+    },
+  };
+  const hintEl = { textContent: '' };
+
+  global.document = {
+    getElementById(id) {
+      if (id === 'human-count-group') return groupEl;
+      if (id === 'setup-summary-hint') return hintEl;
+      return null;
+    },
+  };
+
+  try {
+    const clamped = UI.renderHumanCountButtons(2, 3);
+    assert.equal(clamped, 2);
+    assert.equal(props.get('--human-count-cols'), '2');
+    assert.equal((groupEl.innerHTML.match(/data-human-count="/g) || []).length, 2);
+    assert.ok(groupEl.innerHTML.includes('data-human-count="2" aria-pressed="true"'));
+    assert.equal(hintEl.textContent, '真人 2 位（全真人同樂對戰）');
+
+    const single = UI.renderHumanCountButtons(4, 1);
+    assert.equal(single, 1);
+    assert.equal(props.get('--human-count-cols'), '4');
+    assert.equal((groupEl.innerHTML.match(/data-human-count="/g) || []).length, 4);
+    assert.ok(groupEl.innerHTML.includes('data-human-count="1" aria-pressed="true"'));
+    assert.equal(hintEl.textContent, '真人 1 位 ＋ 電腦 3 位（自動分配未選角色）');
+  } finally {
+    global.document = prevDoc;
+  }
+});
+
+test('js/main.js bindCpuInputGuard blocks trusted non-restart clicks during CPU turn and allows synthetic clicks', () => {
+  const vm = require('node:vm');
+  const mainSrc = fs.readFileSync(path.resolve(__dirname, '../js/main.js'), 'utf8');
+
+  const docListeners = new Map();
+  const timers = new Map();
+  let nextTimerId = 1;
+  let capturedRestartCb = null;
+  let rollClicks = 0;
+
+  const makeBtn = (selector, opts) => {
+    const classes = new Set();
+    return {
+      isConnected: true,
+      disabled: false,
+      selector,
+      classList: {
+        add: (c) => classes.add(c),
+        remove: (c) => classes.delete(c),
+        contains: (c) => classes.has(c),
+      },
+      matches: (pat) => Boolean(opts && opts.matches && opts.matches(pat)),
+      click: () => {
+        if (opts && opts.onClick) opts.onClick();
+      },
+    };
+  };
+
+  const rollBtn = makeBtn('#turn-panel [data-action="roll"]', {
+    matches: () => false,
+    onClick: () => {
+      rollClicks += 1;
+    },
+  });
+  const restartBtn = makeBtn('[data-action="restart"]', {
+    matches: (pat) => pat === '[data-action="restart"]',
+  });
+
+  let orderCallbacks = null;
+  const fakeWindow = {
+    TaiwanMonopoly: {
+      State: {
+        createGameState: (configs) => ({
+          phase: 'READY',
+          turnNumber: 1,
+          activePlayerIndex: 0,
+          players: configs.map((c, i) => ({
+            id: c.id || `p${i + 1}`,
+            name: c.name,
+            color: c.color,
+            token: c.token,
+            isCpu: Boolean(c.isCpu),
+            nodeId: 'start',
+            inJail: false,
+            islandStay: null,
+          })),
+          log: [],
+        }),
+      },
+      Engine: {
+        rollTurnOrder: (participants) => ({
+          entries: participants.map((p, i) => ({ ...p, orderRoll: 6 - i, rank: i + 1 })),
+          orderedConfigs: participants.map((p, i) => ({ ...p, id: `p${i + 1}`, orderRoll: 6 - i, rank: i + 1 })),
+        }),
+        chooseCpuTurnStartAction: () => 'roll',
+      },
+      UI: {
+        readSetupConfigs: () => [{ name: '玩家1', color: '#e05a47', token: 'nezha' }],
+        buildSetupParticipants: () => [
+          { name: '電腦•孫悟空', color: '#d9822b', token: 'wukong', isCpu: true },
+          { name: '玩家1', color: '#e05a47', token: 'nezha', isCpu: false },
+        ],
+        renderHumanCountButtons: (_t, h) => h,
+        renderSetupRows: () => {},
+        showOrderModal: (_p, cbs) => {
+          orderCallbacks = cbs;
+        },
+        hideOrderModal: () => {},
+        revealOrderResults: () => {},
+        showSetup: () => {},
+        showGameApp: () => {},
+        closeModal: () => {},
+        showToast: () => {},
+        renderMap: () => {},
+        renderSidebar: (_s, cbs) => {
+          capturedRestartCb = cbs.onRestart;
+        },
+        updateDieFace: () => {},
+      },
+    },
+  };
+
+  let startHandler = null;
+  const startBtn = {
+    addEventListener(type, fn) {
+      if (type === 'click') startHandler = fn;
+    },
+  };
+
+  const fakeDocument = {
+    addEventListener(type, fn, capture) {
+      docListeners.set(`${type}:${Boolean(capture)}`, fn);
+    },
+    getElementById(id) {
+      if (id === 'start-game-btn') return startBtn;
+      return null;
+    },
+    querySelector(sel) {
+      if (sel === '#turn-panel [data-action="roll"]') return rollBtn;
+      return null;
+    },
+    querySelectorAll(sel) {
+      if (sel === '.is-cpu-clicking' && rollBtn.classList.contains('is-cpu-clicking')) {
+        return [rollBtn];
+      }
+      return [];
+    },
+  };
+
+  const sandbox = {
+    window: fakeWindow,
+    document: fakeDocument,
+    setTimeout(fn, ms) {
+      const id = nextTimerId++;
+      timers.set(id, { fn, ms });
+      return id;
+    },
+    clearTimeout(id) {
+      timers.delete(id);
+    },
+    setInterval(fn, ms) {
+      const id = nextTimerId++;
+      timers.set(id, { fn, ms });
+      return id;
+    },
+    clearInterval(id) {
+      timers.delete(id);
+    },
+  };
+
+  vm.runInNewContext(mainSrc, sandbox, { filename: 'js/main.js' });
+  const domReady = docListeners.get('DOMContentLoaded:false');
+  assert.ok(domReady, 'DOMContentLoaded listener must register');
+  domReady();
+
+  // Enter order screen -> roll -> confirm start (CPU is rank 1!)
+  startHandler();
+  orderCallbacks.onRollStart();
+  const orderEntries = Array.from(timers.entries());
+  const rollTimeout = orderEntries.find(([, t]) => t.ms === 950);
+  assert.ok(rollTimeout, 'order roll timer must be scheduled');
+  timers.delete(rollTimeout[0]);
+  rollTimeout[1].fn();
+  orderCallbacks.onConfirmStart();
+
+  // Capture-phase click guard blocks trusted non-restart click, allows restart and synthetic clicks
+  const guard = docListeners.get('click:true');
+  assert.ok(guard, 'capture-phase click guard must register');
+
+  let blockedPrevented = false;
+  let blockedStopped = false;
+  guard({
+    isTrusted: true,
+    target: { closest: () => rollBtn },
+    preventDefault: () => { blockedPrevented = true; },
+    stopImmediatePropagation: () => { blockedStopped = true; },
+  });
+  assert.equal(blockedPrevented, true);
+  assert.equal(blockedStopped, true);
+
+  let restartPrevented = false;
+  guard({
+    isTrusted: true,
+    target: { closest: () => restartBtn },
+    preventDefault: () => { restartPrevented = true; },
+    stopImmediatePropagation: () => { restartPrevented = true; },
+  });
+  assert.equal(restartPrevented, false);
+
+  let syntheticPrevented = false;
+  guard({
+    isTrusted: false,
+    target: { closest: () => rollBtn },
+    preventDefault: () => { syntheticPrevented = true; },
+    stopImmediatePropagation: () => { syntheticPrevented = true; },
+  });
+  assert.equal(syntheticPrevented, false);
+
+  // CPU think timer scheduled (2000ms); restarting cancels timer and clears .is-cpu-clicking
+  const thinkEntry = Array.from(timers.entries()).find(([, t]) => t.ms === 2000);
+  assert.ok(thinkEntry, 'CPU 2000ms think timer must be scheduled');
+  timers.delete(thinkEntry[0]);
+  thinkEntry[1].fn();
+  assert.equal(rollBtn.classList.contains('is-cpu-clicking'), true);
+
+  capturedRestartCb();
+  assert.equal(rollBtn.classList.contains('is-cpu-clicking'), false);
+  assert.equal(timers.size, 0, 'all CPU timers must be cleared on restart');
+  assert.equal(rollClicks, 0, 'cancelled CPU timer must not click roll after restart');
+});
