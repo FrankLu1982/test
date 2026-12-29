@@ -681,18 +681,26 @@ test('Engine.chooseCpuDebtAction sells lowest sellValue property first, or decla
 });
 
 test('headless multi-turn CPU simulation finishes cleanly with no soft-locks across junctions, islands, jail, and debt', () => {
-  const order = Engine.rollTurnOrder([
+  const makeRng = (initialSeed) => {
+    let seed = initialSeed;
+    return () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 0x100000000;
+    };
+  };
+  const contenders = [
     { name: '電腦•哪吒', color: '#e05a47', token: 'nezha', isCpu: true },
     { name: '電腦•孫悟空', color: '#d9822b', token: 'wukong', isCpu: true },
     { name: '電腦•牛魔王', color: '#2b82c9', token: 'bull_king', isCpu: true },
-  ]);
+  ];
+  const rng = makeRng(42);
+  const order = Engine.rollTurnOrder(contenders, rng);
+  const orderRepeat = Engine.rollTurnOrder(contenders, makeRng(42));
+  assert.deepEqual(
+    order.orderedConfigs.map((c) => c.token),
+    orderRepeat.orderedConfigs.map((c) => c.token)
+  );
   const s = State.createGameState(order.orderedConfigs, { startCash: 6000 });
-
-  let seed = 42;
-  const rng = () => {
-    seed = (seed * 1664525 + 1013904223) >>> 0;
-    return seed / 0x100000000;
-  };
 
   function settleDebtLoop() {
     let guard = 0;

@@ -234,7 +234,7 @@
 
     const configs = Array.isArray(orderedConfigs) && orderedConfigs.length >= 2
       ? orderedConfigs
-      : UI.readSetupConfigs();
+      : UI.buildSetupParticipants(selectedTotalCount, UI.readSetupConfigs());
     state = State.createGameState(configs);
 
     const hasOrder = configs.every((c) => typeof c.orderRoll === 'number');

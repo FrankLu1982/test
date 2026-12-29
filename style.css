@@ -528,47 +528,10 @@ body {
   padding: 4px 0;
 }
 
-.die-face {
-  width: 48px;
-  height: 48px;
-  border-radius: 12px;
-  background: linear-gradient(145deg, #ffffff 0%, #e7f0f5 100%);
-  border: 2px solid #c5d6e0;
-  box-shadow: 0 4px 10px rgba(10, 48, 68, 0.18), inset 0 2px 0 rgba(255, 255, 255, 0.9);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 1.65rem;
-  font-weight: 900;
-  color: var(--ocean-deep);
-}
-
-.die-face.is-rolling {
-  animation: dice-tumble 0.45s cubic-bezier(0.25, 0.8, 0.25, 1);
-}
-
 .dice-total {
   font-size: 0.88rem;
   font-weight: 700;
   color: var(--text-muted);
-}
-
-@keyframes dice-tumble {
-  0% {
-    transform: rotate(0deg) scale(0.92);
-  }
-  25% {
-    transform: rotate(-18deg) translateY(-6px) scale(1.06);
-  }
-  55% {
-    transform: rotate(16deg) translateY(-3px) scale(1.04);
-  }
-  80% {
-    transform: rotate(-8deg) scale(1.01);
-  }
-  100% {
-    transform: rotate(0deg) scale(1);
-  }
 }
 
 .turn-actions {
@@ -828,6 +791,7 @@ body {
   max-width: 520px;
   max-height: 90vh;
   overflow-y: auto;
+  overflow-x: hidden;
   background: var(--glass-bg-strong);
   border: 1px solid rgba(255, 255, 255, 0.85);
   border-radius: var(--radius-lg);
@@ -1289,9 +1253,14 @@ body {
 }
 
 .dice-choice-btn {
-  font-size: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 6px;
+  font-size: 0.9rem;
   font-weight: 800;
-  padding: 14px 0;
   border-radius: 12px;
   border: 2px solid #cbd5e1;
   background: #ffffff;
@@ -1417,16 +1386,6 @@ body {
 .count-btn:focus-visible {
   outline: 3px solid #ffd166;
   outline-offset: 2px;
-}
-
-.dice-choice-btn {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 10px 6px;
-  font-size: 0.9rem;
 }
 
 .dice-choice-btn .die-svg {
@@ -1588,8 +1547,8 @@ body {
 .is-cpu-clicking::after {
   content: "🤖 點選";
   position: absolute;
-  top: -14px;
-  right: -6px;
+  top: -12px;
+  right: 6px;
   padding: 2px 8px;
   border-radius: 999px;
   background: #0f172a;

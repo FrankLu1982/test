@@ -178,15 +178,40 @@ test('js/main.js defines CPU_THINK_MS = 2000, updates SVG dice via UI.updateDieF
   assert.ok(src.includes('is-cpu-clicking'));
 });
 
-test('taiwan-monopoly.html single-file bundle is synced, self-contained, and preserves $ templates', () => {
-  const bundlePath = path.resolve(__dirname, '../taiwan-monopoly.html');
+test('taiwan-monopoly.html single-file bundle is synced, self-contained, compiles cleanly, and preserves $ templates', () => {
+  const vm = require('node:vm');
+  const rootDir = path.resolve(__dirname, '..');
+  const bundlePath = path.resolve(rootDir, 'taiwan-monopoly.html');
   const bundle = fs.readFileSync(bundlePath, 'utf8');
+
+  const css = fs.readFileSync(path.resolve(rootDir, 'style.css'), 'utf8');
+  assert.ok(bundle.includes(css.trim()), 'bundle style.css content is out of sync');
+
+  const scriptFiles = [
+    'data/taiwan-paths.js',
+    'data/board.js',
+    'data/cards.js',
+    'js/state.js',
+    'js/engine.js',
+    'js/ui.js',
+    'js/main.js',
+  ];
+  for (const rel of scriptFiles) {
+    const src = fs.readFileSync(path.resolve(rootDir, rel), 'utf8');
+    assert.ok(bundle.includes(src.trim()), `bundle missing exact content of ${rel}`);
+  }
+
+  const inlineScripts = [...bundle.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+  assert.equal(inlineScripts.length, scriptFiles.length, 'unexpected inline <script> count in bundle');
+  for (let i = 0; i < inlineScripts.length; i++) {
+    assert.doesNotThrow(
+      () => new vm.Script(inlineScripts[i][1], { filename: `bundle-script-${i}.js` }),
+      `inline script #${i} (${scriptFiles[i]}) failed to compile`
+    );
+  }
 
   assert.ok(bundle.includes('id="order-modal"'), 'bundle missing #order-modal');
   assert.ok(bundle.includes('id="human-count-group"'), 'bundle missing #human-count-group');
-  assert.ok(bundle.includes('rollTurnOrder'), 'bundle missing rollTurnOrder');
-  assert.ok(bundle.includes('DIE_PIPS'), 'bundle missing DIE_PIPS');
-  assert.ok(bundle.includes('CPU_THINK_MS'), 'bundle missing CPU_THINK_MS');
   assert.ok(
     bundle.includes('return `$${num.toLocaleString('),
     'bundle corrupted $$ in formatMoney'
@@ -516,4 +541,241 @@ test('js/main.js bindCpuInputGuard blocks trusted non-restart clicks during CPU 
   assert.equal(rollBtn.classList.contains('is-cpu-clicking'), false);
   assert.equal(timers.size, 0, 'all CPU timers must be cleared on restart');
   assert.equal(rollClicks, 0, 'cancelled CPU timer must not click roll after restart');
+});
+
+test('style.css deduplicates dice rules and keeps .is-cpu-clicking badge inside .modal-card bounds', () => {
+  const css = fs.readFileSync(path.resolve(__dirname, '../style.css'), 'utf8');
+
+  assert.equal(
+    (css.match(/(?:^|\n)\.die-face\s*\{/g) || []).length,
+    1,
+    'expected exactly one .die-face declaration block'
+  );
+  assert.equal(
+    (css.match(/(?:^|\n)\.die-face\.is-rolling\s*\{/g) || []).length,
+    1,
+    'expected exactly one .die-face.is-rolling declaration block'
+  );
+  assert.equal(
+    (css.match(/(?:^|\n)\.dice-choice-btn\s*\{/g) || []).length,
+    1,
+    'expected exactly one .dice-choice-btn declaration block'
+  );
+  assert.equal(css.includes('dice-tumble'), false, 'superseded dice-tumble keyframes should be removed');
+
+  const modalCardMatch = css.match(/(?:^|\n)\.modal-card\s*\{[^}]*\}/);
+  assert.ok(modalCardMatch, '.modal-card block missing');
+  assert.ok(
+    modalCardMatch[0].includes('overflow-x: hidden'),
+    '.modal-card should set overflow-x: hidden to avoid horizontal scrollbars'
+  );
+
+  const badgeMatch = css.match(/\.is-cpu-clicking::after\s*\{[^}]*\}/);
+  assert.ok(badgeMatch, '.is-cpu-clicking::after block missing');
+  const rightMatch = badgeMatch[0].match(/right:\s*(-?\d+(?:\.\d+)?)px/);
+  assert.ok(rightMatch, '.is-cpu-clicking::after should declare right offset in px');
+  assert.ok(
+    Number(rightMatch[1]) >= 0,
+    `.is-cpu-clicking::after right offset (${rightMatch[1]}px) should be non-negative`
+  );
+});
+
+test('UI runtime DOM behavior: order-subtitle aria-live, CPU turn status suffix, tabindex locks, and wheel focus guard', () => {
+  const vm = require('node:vm');
+  const BOARD = require(path.resolve(__dirname, '../data/board.js'));
+  const State = require(path.resolve(__dirname, '../js/state.js'));
+  const uiSrc = fs.readFileSync(UI_PATH, 'utf8');
+
+  const makeAttrs = () => {
+    const map = new Map();
+    return {
+      map,
+      setAttribute: (k, v) => map.set(k, String(v)),
+      getAttribute: (k) => (map.has(k) ? map.get(k) : null),
+      removeAttribute: (k) => map.delete(k),
+    };
+  };
+
+  const makeClassList = () => {
+    const set = new Set();
+    return {
+      set,
+      add: (c) => set.add(c),
+      remove: (c) => set.delete(c),
+      toggle: (c, force) => {
+        if (force === undefined) {
+          if (set.has(c)) set.delete(c);
+          else set.add(c);
+        } else if (force) set.add(c);
+        else set.delete(c);
+      },
+      contains: (c) => set.has(c),
+    };
+  };
+
+  const makeBtn = (id) => {
+    const attrs = makeAttrs();
+    const listeners = new Map();
+    return {
+      id,
+      disabled: false,
+      focused: false,
+      attrs,
+      classList: makeClassList(),
+      setAttribute: attrs.setAttribute,
+      getAttribute: attrs.getAttribute,
+      removeAttribute: attrs.removeAttribute,
+      addEventListener: (t, fn) => listeners.set(t, fn),
+      click: () => {
+        const fn = listeners.get('click');
+        if (fn) fn();
+      },
+      focus: function focus() {
+        this.focused = true;
+      },
+    };
+  };
+
+  const orderModal = {
+    innerHTML: '',
+    classList: makeClassList(),
+    ...makeAttrs(),
+    querySelector: () => null,
+    querySelectorAll: () => [],
+  };
+  const setupModal = { innerHTML: '', classList: makeClassList(), ...makeAttrs() };
+  const gameApp = { classList: makeClassList(), ...makeAttrs() };
+
+  const turnRollBtn = makeBtn('roll');
+  const turnRestartBtn = makeBtn('restart');
+  const turnPanel = {
+    innerHTML: '',
+    classList: makeClassList(),
+    querySelector: (sel) => {
+      if (sel === '[data-action="roll"]') return turnRollBtn;
+      if (sel === '[data-action="restart"]') return turnRestartBtn;
+      return null;
+    },
+    querySelectorAll: (sel) => {
+      if (sel === 'button:not([data-action="restart"]), select') return [turnRollBtn];
+      return [];
+    },
+  };
+
+  let spinBtn = makeBtn('spin');
+  let confirmBtn = makeBtn('confirm');
+  const wheelSvg = { style: { transform: '' } };
+  const resultBox = { textContent: '' };
+  const actionModal = {
+    innerHTML: '',
+    classList: makeClassList(),
+    ...makeAttrs(),
+    querySelector: (sel) => {
+      if (sel === '#island-wheel-svg') return wheelSvg;
+      if (sel === '#wheel-result-box') return resultBox;
+      if (sel === '[data-action="spin"]') return spinBtn;
+      if (sel === '[data-action="confirm"]') return confirmBtn;
+      if (sel === 'button:not(:disabled)') return spinBtn;
+      return null;
+    },
+    querySelectorAll: (sel) => {
+      if (sel === 'button:not([data-action="restart"]), select') return [spinBtn, confirmBtn];
+      return [];
+    },
+  };
+
+  const timers = [];
+  const fakeWindow = {
+    TaiwanMonopoly: { BOARD, State },
+  };
+  const fakeDocument = {
+    getElementById: (id) => {
+      if (id === 'order-modal') return orderModal;
+      if (id === 'setup-modal') return setupModal;
+      if (id === 'game-app') return gameApp;
+      if (id === 'turn-panel') return turnPanel;
+      if (id === 'action-modal') return actionModal;
+      return null;
+    },
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  };
+
+  const sandbox = {
+    window: fakeWindow,
+    document: fakeDocument,
+    setTimeout: (fn, ms) => {
+      timers.push({ fn, ms });
+      return timers.length;
+    },
+    clearTimeout: () => {},
+  };
+
+  vm.runInNewContext(uiSrc, sandbox, { filename: 'js/ui.js' });
+  const UI = fakeWindow.TaiwanMonopoly.UI;
+
+  // 1. #order-subtitle has aria-live="polite"
+  UI.showOrderModal([
+    { name: '玩家1', color: '#e05a47', token: 'nezha', isCpu: false },
+    { name: '電腦•孫悟空', color: '#d9822b', token: 'wukong', isCpu: true },
+  ]);
+  assert.ok(
+    /id="order-subtitle"[^>]*aria-live="polite"/.test(orderModal.innerHTML),
+    '#order-subtitle must include aria-live="polite"'
+  );
+
+  // 2. renderSidebar turn-player-pill suffix and tabindex="-1" lock
+  const cpuState = State.createGameState([
+    { name: '電腦•孫悟空', color: '#d9822b', token: 'wukong', isCpu: true },
+    { name: '玩家1', color: '#e05a47', token: 'nezha', isCpu: false },
+  ]);
+  UI.renderSidebar(cpuState, {}, { isRolling: false });
+  assert.ok(turnPanel.innerHTML.includes('輪到：電腦•孫悟空（自動操作）'));
+  assert.ok(!turnPanel.innerHTML.includes('電腦思考中'));
+  assert.equal(turnRollBtn.getAttribute('tabindex'), '-1');
+  assert.equal(turnRestartBtn.getAttribute('tabindex'), null);
+
+  UI.renderSidebar(cpuState, {}, { isRolling: true });
+  assert.ok(turnPanel.innerHTML.includes('輪到：電腦•孫悟空（擲骰中）'));
+
+  cpuState.phase = 'MOVING';
+  UI.renderSidebar(cpuState, {}, { isRolling: false });
+  assert.ok(turnPanel.innerHTML.includes('輪到：電腦•孫悟空（移動中）'));
+
+  // 3. showWheelModal during CPU turn locks tabindex and skips confirmBtn.focus()
+  const islandId = Object.keys(BOARD.ISLAND_WHEELS)[0];
+  const sampleWheel = () => ({ segmentIndex: 0, segment: BOARD.ISLAND_WHEELS[islandId].segments[0] });
+  UI.showWheelModal(cpuState, islandId, sampleWheel, () => {});
+  assert.equal(spinBtn.getAttribute('tabindex'), '-1');
+  assert.equal(confirmBtn.getAttribute('tabindex'), '-1');
+  spinBtn.click();
+  const cpuWheelTimer = timers.find((t) => t.ms === 3450);
+  assert.ok(cpuWheelTimer, 'wheel spin 3450ms timer must be scheduled');
+  cpuWheelTimer.fn();
+  assert.equal(confirmBtn.focused, false, 'CPU wheel completion must not focus locked confirmBtn');
+
+  // 4. GAME_OVER / human turn removes tabindex="-1" and focuses confirmBtn
+  timers.length = 0;
+  turnRollBtn.removeAttribute('tabindex');
+  cpuState.phase = 'GAME_OVER';
+  UI.renderSidebar(cpuState, {}, {});
+  assert.equal(turnRollBtn.getAttribute('tabindex'), null);
+
+  spinBtn = makeBtn('spin');
+  confirmBtn = makeBtn('confirm');
+  UI.showWheelModal(cpuState, islandId, sampleWheel, () => {});
+  assert.equal(spinBtn.getAttribute('tabindex'), null);
+  spinBtn.click();
+  const humanWheelTimer = timers.find((t) => t.ms === 3450);
+  assert.ok(humanWheelTimer);
+  humanWheelTimer.fn();
+  assert.equal(confirmBtn.focused, true, 'human wheel completion should focus confirmBtn');
+});
+
+test('js/main.js startGame falls back to UI.buildSetupParticipants instead of bare UI.readSetupConfigs', () => {
+  const mainSrc = fs.readFileSync(path.resolve(__dirname, '../js/main.js'), 'utf8');
+  assert.ok(
+    mainSrc.includes('UI.buildSetupParticipants(selectedTotalCount, UI.readSetupConfigs())'),
+    'startGame fallback should fill CPU participants via UI.buildSetupParticipants'
+  );
 });

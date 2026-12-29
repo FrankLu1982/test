@@ -1024,7 +1024,7 @@
         <header class="order-header">
           <span class="setup-badge" aria-hidden="true">🎲 決定順序</span>
           <h2 id="order-title" class="setup-title">擲骰決定出手順序</h2>
-          <p id="order-subtitle" class="setup-subtitle">按下「開始」後每人頭上的骰子同時轉動，點數必定不重複，最大者先手出發！</p>
+          <p id="order-subtitle" class="setup-subtitle" aria-live="polite">按下「開始」後每人頭上的骰子同時轉動，點數必定不重複，最大者先手出發！</p>
         </header>
         <div class="order-participants-row" style="--contender-count:${list.length}">
           ${contendersHtml}
@@ -1142,6 +1142,20 @@
     if (gameApp) {
       gameApp.classList.remove('hidden');
       gameApp.setAttribute('aria-hidden', 'false');
+    }
+  }
+
+  function syncCpuTabLock(container, locked) {
+    if (!container || typeof container.querySelectorAll !== 'function') return;
+    const controls = container.querySelectorAll('button:not([data-action="restart"]), select');
+    for (let i = 0; i < controls.length; i++) {
+      if (locked) {
+        if (typeof controls[i].setAttribute === 'function') {
+          controls[i].setAttribute('tabindex', '-1');
+        }
+      } else if (typeof controls[i].removeAttribute === 'function') {
+        controls[i].removeAttribute('tabindex');
+      }
     }
   }
 
@@ -1280,10 +1294,17 @@
       const cpuBadgeHtml = activePlayer.isCpu
         ? '<span class="cpu-pill">🤖 電腦</span>'
         : '';
+      const cpuStatusSuffix = !currentActiveIsCpu
+        ? ''
+        : flags.isRolling
+          ? '（擲骰中）'
+          : state.phase === 'MOVING'
+            ? '（移動中）'
+            : '（自動操作）';
       turnPanel.innerHTML = `
         <div class="turn-header-bar">
           <span class="turn-round-pill">第 ${state.turnNumber} 回合</span>
-          <span class="turn-player-pill" style="color:${escapeHtml(activePlayer.color)}">輪到：${escapeHtml(activePlayer.name)}${currentActiveIsCpu ? '（電腦思考中）' : ''}</span>
+          <span class="turn-player-pill" style="color:${escapeHtml(activePlayer.color)}">輪到：${escapeHtml(activePlayer.name)}${cpuStatusSuffix}</span>
         </div>
         <div class="dice-stage">
           <div class="dice-row" style="display:flex;gap:8px;align-items:center;">
@@ -1315,6 +1336,7 @@
           </div>
         </div>
       `;
+      syncCpuTabLock(turnPanel, currentActiveIsCpu);
 
       const bind = (selector, fn) => {
         const btn = turnPanel.querySelector(selector);
@@ -1418,6 +1440,7 @@
     modal.classList.remove('hidden');
     const cpuLocked = Boolean(currentActiveIsCpu && !(options && options.dismissible));
     modal.classList.toggle('is-cpu-acting', cpuLocked);
+    syncCpuTabLock(modal, cpuLocked);
     if (app) app.setAttribute('inert', '');
 
     if (options && options.dismissible) {
@@ -2193,7 +2216,9 @@
           chosenSegment.kind === 'stay' ? '確認（續留觀光）' : '確認並返回';
         spinBtn.classList.add('hidden');
         confirmBtn.classList.remove('hidden');
-        confirmBtn.focus();
+        if (!currentActiveIsCpu && typeof confirmBtn.focus === 'function') {
+          confirmBtn.focus();
+        }
         if (typeof onSpinDone === 'function') {
           onSpinDone(chosenSegment);
         }

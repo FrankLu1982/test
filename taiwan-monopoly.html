@@ -535,47 +535,10 @@ body {
   padding: 4px 0;
 }
 
-.die-face {
-  width: 48px;
-  height: 48px;
-  border-radius: 12px;
-  background: linear-gradient(145deg, #ffffff 0%, #e7f0f5 100%);
-  border: 2px solid #c5d6e0;
-  box-shadow: 0 4px 10px rgba(10, 48, 68, 0.18), inset 0 2px 0 rgba(255, 255, 255, 0.9);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 1.65rem;
-  font-weight: 900;
-  color: var(--ocean-deep);
-}
-
-.die-face.is-rolling {
-  animation: dice-tumble 0.45s cubic-bezier(0.25, 0.8, 0.25, 1);
-}
-
 .dice-total {
   font-size: 0.88rem;
   font-weight: 700;
   color: var(--text-muted);
-}
-
-@keyframes dice-tumble {
-  0% {
-    transform: rotate(0deg) scale(0.92);
-  }
-  25% {
-    transform: rotate(-18deg) translateY(-6px) scale(1.06);
-  }
-  55% {
-    transform: rotate(16deg) translateY(-3px) scale(1.04);
-  }
-  80% {
-    transform: rotate(-8deg) scale(1.01);
-  }
-  100% {
-    transform: rotate(0deg) scale(1);
-  }
 }
 
 .turn-actions {
@@ -835,6 +798,7 @@ body {
   max-width: 520px;
   max-height: 90vh;
   overflow-y: auto;
+  overflow-x: hidden;
   background: var(--glass-bg-strong);
   border: 1px solid rgba(255, 255, 255, 0.85);
   border-radius: var(--radius-lg);
@@ -1296,9 +1260,14 @@ body {
 }
 
 .dice-choice-btn {
-  font-size: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 6px;
+  font-size: 0.9rem;
   font-weight: 800;
-  padding: 14px 0;
   border-radius: 12px;
   border: 2px solid #cbd5e1;
   background: #ffffff;
@@ -1424,16 +1393,6 @@ body {
 .count-btn:focus-visible {
   outline: 3px solid #ffd166;
   outline-offset: 2px;
-}
-
-.dice-choice-btn {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 10px 6px;
-  font-size: 0.9rem;
 }
 
 .dice-choice-btn .die-svg {
@@ -1595,8 +1554,8 @@ body {
 .is-cpu-clicking::after {
   content: "🤖 點選";
   position: absolute;
-  top: -14px;
-  right: -6px;
+  top: -12px;
+  right: 6px;
   padding: 2px 8px;
   border-radius: 999px;
   background: #0f172a;
@@ -2084,6 +2043,8 @@ body {
   }
 })(typeof window !== "undefined" ? window : globalThis);
 
+  </script>
+  <script>
 (function (global) {
   'use strict';
 
@@ -2585,6 +2546,8 @@ body {
   }
 })(typeof window !== 'undefined' ? window : globalThis);
 
+  </script>
+  <script>
 (function (global) {
   'use strict';
 
@@ -2818,6 +2781,8 @@ body {
   }
 })(typeof window !== 'undefined' ? window : globalThis);
 
+  </script>
+  <script>
 (function (global) {
   'use strict';
 
@@ -3046,6 +3011,8 @@ body {
   }
 })(typeof window !== 'undefined' ? window : globalThis);
 
+  </script>
+  <script>
 (function (global) {
   'use strict';
 
@@ -3959,6 +3926,8 @@ body {
   }
 })(typeof window !== 'undefined' ? window : globalThis);
 
+  </script>
+  <script>
 (function (global) {
   'use strict';
 
@@ -4985,7 +4954,7 @@ body {
         <header class="order-header">
           <span class="setup-badge" aria-hidden="true">🎲 決定順序</span>
           <h2 id="order-title" class="setup-title">擲骰決定出手順序</h2>
-          <p id="order-subtitle" class="setup-subtitle">按下「開始」後每人頭上的骰子同時轉動，點數必定不重複，最大者先手出發！</p>
+          <p id="order-subtitle" class="setup-subtitle" aria-live="polite">按下「開始」後每人頭上的骰子同時轉動，點數必定不重複，最大者先手出發！</p>
         </header>
         <div class="order-participants-row" style="--contender-count:${list.length}">
           ${contendersHtml}
@@ -5103,6 +5072,20 @@ body {
     if (gameApp) {
       gameApp.classList.remove('hidden');
       gameApp.setAttribute('aria-hidden', 'false');
+    }
+  }
+
+  function syncCpuTabLock(container, locked) {
+    if (!container || typeof container.querySelectorAll !== 'function') return;
+    const controls = container.querySelectorAll('button:not([data-action="restart"]), select');
+    for (let i = 0; i < controls.length; i++) {
+      if (locked) {
+        if (typeof controls[i].setAttribute === 'function') {
+          controls[i].setAttribute('tabindex', '-1');
+        }
+      } else if (typeof controls[i].removeAttribute === 'function') {
+        controls[i].removeAttribute('tabindex');
+      }
     }
   }
 
@@ -5241,10 +5224,17 @@ body {
       const cpuBadgeHtml = activePlayer.isCpu
         ? '<span class="cpu-pill">🤖 電腦</span>'
         : '';
+      const cpuStatusSuffix = !currentActiveIsCpu
+        ? ''
+        : flags.isRolling
+          ? '（擲骰中）'
+          : state.phase === 'MOVING'
+            ? '（移動中）'
+            : '（自動操作）';
       turnPanel.innerHTML = `
         <div class="turn-header-bar">
           <span class="turn-round-pill">第 ${state.turnNumber} 回合</span>
-          <span class="turn-player-pill" style="color:${escapeHtml(activePlayer.color)}">輪到：${escapeHtml(activePlayer.name)}${currentActiveIsCpu ? '（電腦思考中）' : ''}</span>
+          <span class="turn-player-pill" style="color:${escapeHtml(activePlayer.color)}">輪到：${escapeHtml(activePlayer.name)}${cpuStatusSuffix}</span>
         </div>
         <div class="dice-stage">
           <div class="dice-row" style="display:flex;gap:8px;align-items:center;">
@@ -5276,6 +5266,7 @@ body {
           </div>
         </div>
       `;
+      syncCpuTabLock(turnPanel, currentActiveIsCpu);
 
       const bind = (selector, fn) => {
         const btn = turnPanel.querySelector(selector);
@@ -5379,6 +5370,7 @@ body {
     modal.classList.remove('hidden');
     const cpuLocked = Boolean(currentActiveIsCpu && !(options && options.dismissible));
     modal.classList.toggle('is-cpu-acting', cpuLocked);
+    syncCpuTabLock(modal, cpuLocked);
     if (app) app.setAttribute('inert', '');
 
     if (options && options.dismissible) {
@@ -6154,7 +6146,9 @@ body {
           chosenSegment.kind === 'stay' ? '確認（續留觀光）' : '確認並返回';
         spinBtn.classList.add('hidden');
         confirmBtn.classList.remove('hidden');
-        confirmBtn.focus();
+        if (!currentActiveIsCpu && typeof confirmBtn.focus === 'function') {
+          confirmBtn.focus();
+        }
         if (typeof onSpinDone === 'function') {
           onSpinDone(chosenSegment);
         }
@@ -6218,6 +6212,8 @@ body {
   }
 })(typeof window !== 'undefined' ? window : globalThis);
 
+  </script>
+  <script>
 (function () {
   'use strict';
 
@@ -6454,7 +6450,7 @@ body {
 
     const configs = Array.isArray(orderedConfigs) && orderedConfigs.length >= 2
       ? orderedConfigs
-      : UI.readSetupConfigs();
+      : UI.buildSetupParticipants(selectedTotalCount, UI.readSetupConfigs());
     state = State.createGameState(configs);
 
     const hasOrder = configs.every((c) => typeof c.orderRoll === 'number');
