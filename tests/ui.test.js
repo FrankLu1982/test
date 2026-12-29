@@ -733,7 +733,7 @@ test('UI runtime DOM behavior: order-subtitle aria-live, CPU turn status suffix,
   assert.ok(turnPanel.innerHTML.includes('輪到：電腦•孫悟空（自動操作）'));
   assert.ok(!turnPanel.innerHTML.includes('電腦思考中'));
   assert.equal(turnRollBtn.getAttribute('tabindex'), '-1');
-  assert.equal(turnRestartBtn.getAttribute('tabindex'), null);
+  assert.ok(!turnPanel.innerHTML.includes('data-action="restart"'), 'turnPanel should not render restart button during active play');
 
   UI.renderSidebar(cpuState, {}, { isRolling: true });
   assert.ok(turnPanel.innerHTML.includes('輪到：電腦•孫悟空（擲骰中）'));
@@ -779,3 +779,209 @@ test('js/main.js startGame falls back to UI.buildSetupParticipants instead of ba
     'startGame fallback should fill CPU participants via UI.buildSetupParticipants'
   );
 });
+
+test('index.html places .top-utility-bar before .map-brand and exposes #setup-load-btn', () => {
+  const html = fs.readFileSync(path.resolve(__dirname, '../index.html'), 'utf8');
+  const headerIdx = html.indexOf('<header class="map-header">');
+  const toolbarIdx = html.indexOf('class="top-utility-bar"');
+  const brandIdx = html.indexOf('class="map-brand"');
+
+  assert.ok(headerIdx !== -1 && toolbarIdx !== -1 && brandIdx !== -1);
+  assert.ok(headerIdx < toolbarIdx && toolbarIdx < brandIdx, '.top-utility-bar must be first child of .map-header');
+  assert.ok(/class="top-utility-bar"[^>]*role="toolbar"/.test(html), '.top-utility-bar must have role="toolbar"');
+  assert.ok(html.includes('id="top-save-btn"'));
+  assert.ok(html.includes('id="top-load-btn"'));
+  assert.ok(html.includes('id="top-restart-btn"'));
+  assert.ok(html.includes('id="setup-load-btn"'));
+});
+
+test('UI.renderSidebar omits end-turn, omits active-play restart, and restricts roadblock to READY', () => {
+  const vm = require('node:vm');
+  const BOARD = require(path.resolve(__dirname, '../data/board.js'));
+  const State = require(path.resolve(__dirname, '../js/state.js'));
+  const uiSrc = fs.readFileSync(UI_PATH, 'utf8');
+
+  const turnPanel = {
+    innerHTML: '',
+    classList: { toggle() {} },
+    querySelector: () => null,
+    querySelectorAll: () => [],
+  };
+  const fakeWindow = { TaiwanMonopoly: { BOARD, State } };
+  const fakeDocument = {
+    getElementById: (id) => (id === 'turn-panel' ? turnPanel : null),
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  };
+  vm.runInNewContext(uiSrc, { window: fakeWindow, document: fakeDocument, setTimeout, clearTimeout }, { filename: 'js/ui.js' });
+  const UI = fakeWindow.TaiwanMonopoly.UI;
+
+  const s = State.createGameState([
+    { name: '阿明', color: '#e05a47', token: 'nezha', isCpu: false },
+    { name: '小美', color: '#2b82c9', token: 'wukong', isCpu: false },
+  ]);
+  s.players[0].items.roadblock = 1;
+
+  s.phase = 'READY';
+  UI.renderSidebar(s, {}, {});
+  assert.ok(!turnPanel.innerHTML.includes('data-action="end-turn"'));
+  assert.ok(!turnPanel.innerHTML.includes('結束回合'));
+  assert.ok(!turnPanel.innerHTML.includes('data-action="restart"'));
+  assert.ok(/data-action="use-roadblock"[^>]*(?!disabled)/.test(turnPanel.innerHTML));
+
+  s.phase = 'ACTION';
+  UI.renderSidebar(s, {}, {});
+  assert.ok(!turnPanel.innerHTML.includes('data-action="end-turn"'));
+  assert.ok(!turnPanel.innerHTML.includes('結束回合'));
+  assert.ok(!turnPanel.innerHTML.includes('data-action="restart"'));
+  assert.ok(/data-action="use-roadblock"[^>]*disabled/.test(turnPanel.innerHTML));
+
+  s.phase = 'GAME_OVER';
+  UI.renderSidebar(s, {}, {});
+  assert.ok(turnPanel.innerHTML.includes('data-action="restart"'));
+  assert.ok(turnPanel.innerHTML.includes('再玩一局'));
+});
+
+test('UI.syncTopUtilityBar toggles disabled state on #top-save-btn and #top-load-btn', () => {
+  const vm = require('node:vm');
+  const BOARD = require(path.resolve(__dirname, '../data/board.js'));
+  const State = require(path.resolve(__dirname, '../js/state.js'));
+  const uiSrc = fs.readFileSync(UI_PATH, 'utf8');
+
+  const saveBtn = { disabled: false };
+  const loadBtn = { disabled: false };
+  const fakeWindow = { TaiwanMonopoly: { BOARD, State } };
+  const fakeDocument = {
+    getElementById: (id) => {
+      if (id === 'top-save-btn') return saveBtn;
+      if (id === 'top-load-btn') return loadBtn;
+      return null;
+    },
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  };
+  vm.runInNewContext(uiSrc, { window: fakeWindow, document: fakeDocument, setTimeout, clearTimeout }, { filename: 'js/ui.js' });
+  const UI = fakeWindow.TaiwanMonopoly.UI;
+
+  UI.syncTopUtilityBar({ canSave: false, canLoad: true });
+  assert.equal(saveBtn.disabled, true);
+  assert.equal(loadBtn.disabled, false);
+
+  UI.syncTopUtilityBar({ canSave: true, canLoad: false });
+  assert.equal(saveBtn.disabled, false);
+  assert.equal(loadBtn.disabled, true);
+});
+
+test('UI.showSaveSlotsModal renders sibling buttons, refreshes in place on clear, and sets inert on visible setup-modal', () => {
+  const vm = require('node:vm');
+  const BOARD = require(path.resolve(__dirname, '../data/board.js'));
+  const State = require(path.resolve(__dirname, '../js/state.js'));
+  const uiSrc = fs.readFileSync(UI_PATH, 'utf8');
+
+  const makeAttrs = () => {
+    const map = new Map();
+    return {
+      map,
+      setAttribute: (k, v) => map.set(k, String(v)),
+      getAttribute: (k) => (map.has(k) ? map.get(k) : null),
+      removeAttribute: (k) => map.delete(k),
+    };
+  };
+  const makeClassList = (initial) => {
+    const set = new Set(initial || []);
+    return {
+      add: (c) => set.add(c),
+      remove: (c) => set.delete(c),
+      toggle: (c, f) => (f ? set.add(c) : set.delete(c)),
+      contains: (c) => set.has(c),
+    };
+  };
+
+  let clearBtn0 = null;
+  const setupModal = { classList: makeClassList([]), ...makeAttrs() };
+  const gameApp = { classList: makeClassList(['hidden']), ...makeAttrs() };
+  const actionModal = {
+    innerHTML: '',
+    classList: makeClassList(['hidden']),
+    ...makeAttrs(),
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    querySelector: (sel) => {
+      if (sel === 'button:not(:disabled)') return clearBtn0;
+      return null;
+    },
+    querySelectorAll: (sel) => {
+      if (sel === '[data-clear-slot]') return clearBtn0 ? [clearBtn0] : [];
+      return [];
+    },
+  };
+
+  const fakeWindow = { TaiwanMonopoly: { BOARD, State } };
+  const fakeDocument = {
+    getElementById: (id) => {
+      if (id === 'action-modal') return actionModal;
+      if (id === 'setup-modal') return setupModal;
+      if (id === 'game-app') return gameApp;
+      return null;
+    },
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  };
+  vm.runInNewContext(uiSrc, { window: fakeWindow, document: fakeDocument, setTimeout, clearTimeout }, { filename: 'js/ui.js' });
+  const UI = fakeWindow.TaiwanMonopoly.UI;
+
+  const s = State.createGameState([
+    { id: 'p1', name: '阿明', color: '#e05a47', token: 'nezha', isCpu: false },
+    { id: 'p2', name: '電腦•孫悟空', color: '#d9822b', token: 'wukong', isCpu: true },
+  ]);
+  s.turnNumber = 8;
+  const slots = [
+    {
+      slotIndex: 0,
+      savedAt: Date.now(),
+      savedAtText: '2026/12/29 10:00',
+      summary: State.buildSaveSummary(s),
+      state: s,
+    },
+    null,
+    null,
+    null,
+    null,
+  ];
+
+  let clearListener = null;
+  clearBtn0 = {
+    getAttribute: (k) => (k === 'data-clear-slot' ? '0' : null),
+    addEventListener: (t, fn) => {
+      if (t === 'click') clearListener = fn;
+    },
+    focus: () => {},
+  };
+
+  let clearedIdx = null;
+  UI.showSaveSlotsModal(slots, {
+    mode: 'load',
+    onClearSlot: (idx) => {
+      clearedIdx = idx;
+      slots[idx] = null;
+      return slots;
+    },
+  });
+
+  assert.equal(setupModal.getAttribute('inert'), '');
+  assert.equal((actionModal.innerHTML.match(/class="save-slot-card/g) || []).length, 5);
+  assert.ok(actionModal.innerHTML.includes('2026/12/29 10:00'));
+  assert.ok(actionModal.innerHTML.includes('第 8 回合 • 輪到：阿明（起點）'));
+  assert.ok(actionModal.innerHTML.includes('阿明 $15,000(0地)'));
+  assert.ok(!/<button[^>]*>(?:(?!<\/button>)[\s\S])*?<button/.test(actionModal.innerHTML), 'must not nest <button> inside <button>');
+  assert.ok(/data-clear-slot="0"[^>]*aria-label="[^"]*清除/.test(actionModal.innerHTML), 'clear button aria-label must include visible text 清除');
+
+  clearBtn0 = null;
+  clearListener();
+  assert.equal(clearedIdx, 0);
+  assert.ok(!actionModal.innerHTML.includes('2026/12/29 10:00'), 'modal should refresh in place after clearing slot');
+
+  UI.closeModal();
+  assert.equal(setupModal.getAttribute('inert'), null);
+});
+
