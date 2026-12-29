@@ -160,11 +160,11 @@ test('index.html exposes total/human count groups and order-modal dialog', () =>
   assert.ok(/id="order-modal"[^>]*aria-modal="true"/.test(html));
 });
 
-test('js/main.js defines CPU_THINK_MS = 2000, updates SVG dice via UI.updateDieFace, and wires all CPU helpers', () => {
+test('js/main.js defines CPU_THINK_MS = 1000, updates SVG dice via UI.updateDieFace, and wires all CPU helpers', () => {
   const mainPath = path.resolve(__dirname, '../js/main.js');
   const src = fs.readFileSync(mainPath, 'utf8');
 
-  assert.ok(src.includes('CPU_THINK_MS = 2000'), 'must define CPU_THINK_MS = 2000');
+  assert.ok(src.includes('CPU_THINK_MS = 1000'), 'must define CPU_THINK_MS = 1000');
   assert.ok(src.includes('UI.updateDieFace'), 'must update dice via UI.updateDieFace');
   assert.ok(
     !src.includes('.textContent = String(rollingDie'),
@@ -377,7 +377,7 @@ test('js/main.js bindCpuInputGuard blocks trusted non-restart clicks during CPU 
     },
   });
   const restartBtn = makeBtn('[data-action="restart"]', {
-    matches: (pat) => pat === '[data-action="restart"]',
+    matches: (pat) => pat.includes('[data-action="restart"]'),
   });
 
   let orderCallbacks = null;
@@ -530,9 +530,9 @@ test('js/main.js bindCpuInputGuard blocks trusted non-restart clicks during CPU 
   });
   assert.equal(syntheticPrevented, false);
 
-  // CPU think timer scheduled (2000ms); restarting cancels timer and clears .is-cpu-clicking
-  const thinkEntry = Array.from(timers.entries()).find(([, t]) => t.ms === 2000);
-  assert.ok(thinkEntry, 'CPU 2000ms think timer must be scheduled');
+  // CPU think timer scheduled (1000ms); restarting cancels timer and clears .is-cpu-clicking
+  const thinkEntry = Array.from(timers.entries()).find(([, t]) => t.ms === 1000);
+  assert.ok(thinkEntry, 'CPU 1000ms think timer must be scheduled');
   timers.delete(thinkEntry[0]);
   thinkEntry[1].fn();
   assert.equal(rollBtn.classList.contains('is-cpu-clicking'), true);
@@ -984,4 +984,233 @@ test('UI.showSaveSlotsModal renders sibling buttons, refreshes in place on clear
   UI.closeModal();
   assert.equal(setupModal.getAttribute('inert'), null);
 });
+
+test('js/main.js removes handleEndTurn/maybeScheduleCpuEndTurn and wires 5-slot save/load/overwrite + timer-safe load + single nextTurn on move_to', () => {
+  const vm = require('node:vm');
+  const BOARD = require(path.resolve(__dirname, '../data/board.js'));
+  const State = require(path.resolve(__dirname, '../js/state.js'));
+  const mainSrc = fs.readFileSync(path.resolve(__dirname, '../js/main.js'), 'utf8');
+
+  assert.ok(mainSrc.includes('CPU_THINK_MS = 1000'));
+  assert.ok(!mainSrc.includes('handleEndTurn'));
+  assert.ok(!mainSrc.includes('maybeScheduleCpuEndTurn'));
+  assert.ok(!mainSrc.includes('data-action="end-turn"'));
+
+  const docListeners = new Map();
+  const timers = new Map();
+  let nextTimerId = 1;
+  const mockStore = new Map();
+  const mockStorage = {
+    getItem: (k) => (mockStore.has(k) ? mockStore.get(k) : null),
+    setItem: (k, v) => mockStore.set(k, String(v)),
+  };
+
+  let topbarFlags = null;
+  let saveModalCall = null;
+  let orderCallbacks = null;
+  let cardConfirmCb = null;
+  let infoConfirmCb = null;
+  let nextTurnCount = 0;
+  let resolveLandingCount = 0;
+  let showGameAppCount = 0;
+
+  const buttons = {
+    'start-game-btn': { listeners: new Map(), addEventListener(t, fn) { this.listeners.set(t, fn); } },
+    'top-save-btn': { listeners: new Map(), addEventListener(t, fn) { this.listeners.set(t, fn); } },
+    'top-load-btn': { listeners: new Map(), addEventListener(t, fn) { this.listeners.set(t, fn); } },
+    'top-restart-btn': { listeners: new Map(), addEventListener(t, fn) { this.listeners.set(t, fn); } },
+    'setup-load-btn': { listeners: new Map(), addEventListener(t, fn) { this.listeners.set(t, fn); } },
+  };
+
+  let modalOpen = false;
+  let activeState = null;
+  let sidebarCallbacks = null;
+  let lastRenderAppCount = 0;
+
+  const wrappedState = {
+    ...State,
+    listSaveSlots: () => State.listSaveSlots(mockStorage),
+    saveToSlot: (s, opts) => State.saveToSlot(s, { ...(opts || {}), storage: mockStorage }),
+    loadFromSlot: (idx) => State.loadFromSlot(idx, mockStorage),
+    clearSaveSlot: (idx) => State.clearSaveSlot(idx, mockStorage),
+  };
+
+  const fakeWindow = {
+    TaiwanMonopoly: {
+      BOARD,
+      State: wrappedState,
+      Engine: {
+        rollTurnOrder: (participants) => ({
+          entries: participants.map((p, i) => ({ ...p, orderRoll: 6 - i, rank: i + 1 })),
+          orderedConfigs: participants.map((p, i) => ({ ...p, id: `p${i + 1}`, orderRoll: 6 - i, rank: i + 1 })),
+        }),
+        chooseCpuTurnStartAction: () => 'roll',
+        chooseCpuLandingDecision: () => 'confirm',
+        rollDice: (s) => {
+          s.lastDice = { die1: 2, die2: null, total: 2, usedDouble: false, usedChoose: false };
+          s.stepsRemaining = 2;
+          s.phase = 'MOVING';
+          return s.lastDice;
+        },
+        stepOnce: (s) => {
+          s.stepsRemaining = 0;
+          s.phase = 'ACTION';
+          return { status: 'arrived', passedStart: false, farePaid: 0, hitRoadblock: false, passToll: null };
+        },
+        drawCard: () => ({
+          id: 'chance_move',
+          deck: 'chance',
+          title: '高鐵直達',
+          text: '前往休息站',
+          effect: { type: 'move_to', targetId: 'rest', passStartBonus: false },
+        }),
+        applyCard: (s) => {
+          s.players[s.activePlayerIndex].nodeId = 'rest';
+          return { ok: true, passedStart: false };
+        },
+        resolveLanding: () => {
+          resolveLandingCount += 1;
+          if (resolveLandingCount === 1) {
+            return { type: 'chance', nodeId: 'chance_1' };
+          }
+          return { type: 'rest', nodeId: 'rest', name: '墾丁休憩站' };
+        },
+        nextTurn: (s) => {
+          nextTurnCount += 1;
+          s.activePlayerIndex = (s.activePlayerIndex + 1) % s.players.length;
+          s.turnNumber += 1;
+          s.phase = 'READY';
+        },
+      },
+      UI: {
+        readSetupConfigs: () => [{ name: '阿明', color: '#e05a47', token: 'nezha' }],
+        buildSetupParticipants: () => [
+          { name: '阿明', color: '#e05a47', token: 'nezha', isCpu: false },
+          { name: '電腦•孫悟空', color: '#d9822b', token: 'wukong', isCpu: true },
+        ],
+        renderHumanCountButtons: (_t, h) => h,
+        renderSetupRows: () => {},
+        showOrderModal: (_p, cbs) => { orderCallbacks = cbs; },
+        hideOrderModal: () => {},
+        revealOrderResults: () => {},
+        showSetup: () => {},
+        showGameApp: () => { showGameAppCount += 1; },
+        closeModal: () => { modalOpen = false; },
+        isModalOpen: () => modalOpen,
+        showToast: () => {},
+        renderMap: () => {},
+        renderSidebar: (s, cbs) => { activeState = s; sidebarCallbacks = cbs; },
+        syncTopUtilityBar: (flags) => { topbarFlags = flags; },
+        showSaveSlotsModal: (slots, opts) => {
+          modalOpen = true;
+          saveModalCall = { slots, opts };
+        },
+        showCardModal: (_deck, _card, onConfirm) => {
+          cardConfirmCb = onConfirm;
+        },
+        showInfoModal: (_t, _d, _b, onConfirm) => {
+          infoConfirmCb = onConfirm;
+        },
+        updateDieFace: () => {},
+        formatMoney: (n) => `$${n}`,
+      },
+    },
+  };
+
+  const fakeDocument = {
+    addEventListener(type, fn, capture) {
+      docListeners.set(`${type}:${Boolean(capture)}`, fn);
+    },
+    getElementById(id) {
+      return buttons[id] || null;
+    },
+    querySelector: () => null,
+    querySelectorAll: () => [],
+  };
+
+  vm.runInNewContext(
+    mainSrc,
+    {
+      window: fakeWindow,
+      document: fakeDocument,
+      setTimeout(fn, ms) {
+        const id = nextTimerId++;
+        timers.set(id, { fn, ms });
+        return id;
+      },
+      clearTimeout(id) {
+        timers.delete(id);
+      },
+      setInterval(fn, ms) {
+        const id = nextTimerId++;
+        timers.set(id, { fn, ms });
+        return id;
+      },
+      clearInterval(id) {
+        timers.delete(id);
+      },
+    },
+    { filename: 'js/main.js' }
+  );
+
+  docListeners.get('DOMContentLoaded:false')();
+
+  // Start game with human P1 first, CPU P2 second
+  buttons['start-game-btn'].listeners.get('click')();
+  orderCallbacks.onRollStart();
+  const orderTimer = Array.from(timers.entries()).find(([, t]) => t.ms === 950);
+  timers.delete(orderTimer[0]);
+  orderTimer[1].fn();
+  orderCallbacks.onConfirmStart();
+
+  assert.equal(topbarFlags.canSave, true);
+  assert.equal(topbarFlags.canLoad, true);
+
+  // Sequential saves 1..5
+  for (let i = 0; i < 5; i++) {
+    activeState.turnNumber = i + 10;
+    buttons['top-save-btn'].listeners.get('click')();
+    assert.equal(saveModalCall, null);
+  }
+  // 6th save triggers overwrite modal; overwriting slot 3 updates slot 3
+  activeState.turnNumber = 77;
+  buttons['top-save-btn'].listeners.get('click')();
+  assert.ok(saveModalCall && saveModalCall.opts.mode === 'overwrite');
+  saveModalCall.opts.onOverwriteSlot(3);
+  assert.equal(wrappedState.listSaveSlots()[3].summary.turnNumber, 77);
+  void infoConfirmCb;
+
+  // Drive human roll -> chance move_to rest -> resolves twice, advances turn ONCE to CPU
+  sidebarCallbacks.onRoll();
+  const rollTimer = Array.from(timers.entries()).find(([, t]) => t.ms === 780);
+  timers.delete(rollTimer[0]);
+  rollTimer[1].fn();
+  const stepTimer = Array.from(timers.entries()).find(([, t]) => t.ms === 1000);
+  timers.delete(stepTimer[0]);
+  stepTimer[1].fn();
+  assert.equal(resolveLandingCount, 1);
+  assert.equal(nextTurnCount, 0);
+  cardConfirmCb();
+  assert.equal(resolveLandingCount, 2);
+  assert.equal(nextTurnCount, 1, 'move_to card should advance turn exactly once after destination resolves');
+
+  // Now CPU is active: topbar disables Save & Load, and 1000ms CPU think timer is pending
+  assert.equal(topbarFlags.canSave, false);
+  assert.equal(topbarFlags.canLoad, false);
+  const beforeSaveAttempt = wrappedState.listSaveSlots()[0].summary.turnNumber;
+  buttons['top-save-btn'].listeners.get('click')();
+  assert.equal(wrappedState.listSaveSlots()[0].summary.turnNumber, beforeSaveAttempt);
+  assert.ok(Array.from(timers.values()).some((t) => t.ms === 1000));
+
+  // Restart -> Load slot 3 via #setup-load-btn -> cancels all timers and restores turnNumber 77
+  lastRenderAppCount = showGameAppCount;
+  buttons['top-restart-btn'].listeners.get('click')();
+  assert.equal(timers.size, 0);
+  buttons['setup-load-btn'].listeners.get('click')();
+  assert.equal(saveModalCall.opts.mode, 'load');
+  saveModalCall.opts.onLoadSlot(3);
+  assert.equal(showGameAppCount, lastRenderAppCount + 1);
+  assert.equal(activeState.turnNumber, 77);
+});
+
 
