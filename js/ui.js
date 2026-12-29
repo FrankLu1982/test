@@ -4,14 +4,153 @@
   const hasWindow = typeof window !== 'undefined';
   const SVG_NS = 'http://www.w3.org/2000/svg';
 
-  const DEFAULT_PLAYERS = [
-    { name: '玩家 1', color: '#e05a47', token: '🚗' },
-    { name: '玩家 2', color: '#2b82c9', token: '🛵' },
-    { name: '玩家 3', color: '#2f9e66', token: '🚂' },
-    { name: '玩家 4', color: '#d9822b', token: '🚢' },
+  const CHARACTERS = [
+    {
+      id: 'nezha',
+      name: '哪吒',
+      title: '三太子 • 混天綾風火輪',
+      color: '#e05a47',
+      bg: '#fff1ee',
+      svgBody: [
+        '<circle cx="32" cy="32" r="30" fill="#ffe6e0"/>',
+        '<path d="M9 43 C5 31 12 20 19 25 C14 29 12 37 16 45 Z" fill="#ef4444" opacity="0.9"/>',
+        '<path d="M55 43 C59 31 52 20 45 25 C50 29 52 37 48 45 Z" fill="#ef4444" opacity="0.9"/>',
+        '<path d="M16 58 C18 47 46 47 48 58 Z" fill="#dc2626"/>',
+        '<ellipse cx="32" cy="49" rx="11" ry="3.4" fill="none" stroke="#f59e0b" stroke-width="3"/>',
+        '<circle cx="14" cy="18" r="7.5" fill="#1e293b"/>',
+        '<circle cx="50" cy="18" r="7.5" fill="#1e293b"/>',
+        '<path d="M9 22 Q14 26 19 22" fill="none" stroke="#ef4444" stroke-width="3" stroke-linecap="round"/>',
+        '<path d="M45 22 Q50 26 55 22" fill="none" stroke="#ef4444" stroke-width="3" stroke-linecap="round"/>',
+        '<path d="M13 24 L10 32 M51 24 L54 32" stroke="#ef4444" stroke-width="2.4" stroke-linecap="round"/>',
+        '<circle cx="32" cy="34" r="16" fill="#ffe0c4"/>',
+        '<path d="M17 29 C19 17 45 17 47 29 C42 23 36 23 32 26 C28 23 22 23 17 29 Z" fill="#1e293b"/>',
+        '<path d="M32 23.5 C34.2 26.2 34.2 28.8 32 30.2 C29.8 28.8 29.8 26.2 32 23.5 Z" fill="#ef4444"/>',
+        '<ellipse cx="25.5" cy="34.5" rx="2.7" ry="3.1" fill="#1e293b"/>',
+        '<ellipse cx="38.5" cy="34.5" rx="2.7" ry="3.1" fill="#1e293b"/>',
+        '<circle cx="24.7" cy="33.4" r="1" fill="#ffffff"/>',
+        '<circle cx="37.7" cy="33.4" r="1" fill="#ffffff"/>',
+        '<path d="M23 29.8 L28 31.2 M41 29.8 L36 31.2" stroke="#1e293b" stroke-width="1.8" stroke-linecap="round"/>',
+        '<ellipse cx="21" cy="39" rx="3.2" ry="1.9" fill="#fca5a5" opacity="0.7"/>',
+        '<ellipse cx="43" cy="39" rx="3.2" ry="1.9" fill="#fca5a5" opacity="0.7"/>',
+        '<path d="M28.5 41.2 Q32 44.5 35.5 41.2" fill="none" stroke="#b91c1c" stroke-width="2.1" stroke-linecap="round"/>',
+      ].join(''),
+    },
+    {
+      id: 'wukong',
+      name: '孫悟空',
+      title: '齊天大聖 • 火眼金睛',
+      color: '#d9822b',
+      bg: '#fff7e6',
+      svgBody: [
+        '<circle cx="32" cy="32" r="30" fill="#fef3c7"/>',
+        '<line x1="11" y1="53" x2="53" y2="15" stroke="#dc2626" stroke-width="4.5" stroke-linecap="round"/>',
+        '<line x1="11" y1="53" x2="16" y2="48.5" stroke="#f59e0b" stroke-width="5.2" stroke-linecap="round"/>',
+        '<line x1="48" y1="19.5" x2="53" y2="15" stroke="#f59e0b" stroke-width="5.2" stroke-linecap="round"/>',
+        '<path d="M16 58 C18 47 46 47 48 58 Z" fill="#f59e0b"/>',
+        '<path d="M22 49 L32 56 L42 49" fill="#dc2626"/>',
+        '<circle cx="13.5" cy="34" r="5.5" fill="#b45309"/>',
+        '<circle cx="13.5" cy="34" r="3" fill="#fde68a"/>',
+        '<circle cx="50.5" cy="34" r="5.5" fill="#b45309"/>',
+        '<circle cx="50.5" cy="34" r="3" fill="#fde68a"/>',
+        '<circle cx="32" cy="33" r="17.5" fill="#b45309"/>',
+        '<path d="M22 18 L25 13 L29 17 L32 12 L35 17 L39 13 L42 18" fill="#b45309"/>',
+        '<path d="M32 25 C28.5 21 20 22.5 20 30.5 C20 35 22.5 37 21.5 40 C20.5 44.5 25.5 47.5 32 47.5 C38.5 47.5 43.5 44.5 42.5 40 C41.5 37 44 35 44 30.5 C44 22.5 35.5 21 32 25 Z" fill="#fde68a"/>',
+        '<path d="M15.5 25 Q32 29 48.5 25" fill="none" stroke="#fbbf24" stroke-width="3.8" stroke-linecap="round"/>',
+        '<path d="M28.5 24 C29.5 19.5 32 20 32 23.2 C32 20 34.5 19.5 35.5 24" fill="none" stroke="#f59e0b" stroke-width="2.6" stroke-linecap="round"/>',
+        '<ellipse cx="26" cy="33.5" rx="3" ry="3.2" fill="#dc2626"/>',
+        '<ellipse cx="38" cy="33.5" rx="3" ry="3.2" fill="#dc2626"/>',
+        '<circle cx="26" cy="33.5" r="1.6" fill="#1e293b"/>',
+        '<circle cx="38" cy="33.5" r="1.6" fill="#1e293b"/>',
+        '<circle cx="25.2" cy="32.5" r="0.9" fill="#ffffff"/>',
+        '<circle cx="37.2" cy="32.5" r="0.9" fill="#ffffff"/>',
+        '<ellipse cx="32" cy="37.8" rx="1.8" ry="1.2" fill="#92400e"/>',
+        '<path d="M27 41.5 Q32 45.2 37 41.5" fill="none" stroke="#78350f" stroke-width="2.1" stroke-linecap="round"/>',
+      ].join(''),
+    },
+    {
+      id: 'bull_king',
+      name: '牛魔王',
+      title: '平天大聖 • 大力牛魔',
+      color: '#2b82c9',
+      bg: '#ebf5ff',
+      svgBody: [
+        '<circle cx="32" cy="32" r="30" fill="#e0f2fe"/>',
+        '<path d="M14 58 C17 46 47 46 50 58 Z" fill="#1e3a8a"/>',
+        '<path d="M20 48 L32 55 L44 48" fill="#dc2626"/>',
+        '<path d="M20 23 C10 20 7 10 14 7 C14 13 18 16 24 18 Z" fill="#fef3c7" stroke="#b45309" stroke-width="1.6" stroke-linejoin="round"/>',
+        '<path d="M44 23 C54 20 57 10 50 7 C50 13 46 16 40 18 Z" fill="#fef3c7" stroke="#b45309" stroke-width="1.6" stroke-linejoin="round"/>',
+        '<ellipse cx="14" cy="30" rx="5" ry="3.2" transform="rotate(-18 14 30)" fill="#573b26"/>',
+        '<ellipse cx="50" cy="30" rx="5" ry="3.2" transform="rotate(18 50 30)" fill="#573b26"/>',
+        '<rect x="16" y="17" width="32" height="30" rx="14" fill="#573b26"/>',
+        '<circle cx="32" cy="19" r="3.2" fill="#f59e0b"/>',
+        '<path d="M21 26.5 L28.5 29.5 M43 26.5 L35.5 29.5" stroke="#1c1917" stroke-width="2.6" stroke-linecap="round"/>',
+        '<circle cx="25.5" cy="32" r="2.7" fill="#fef08a"/>',
+        '<circle cx="38.5" cy="32" r="2.7" fill="#fef08a"/>',
+        '<circle cx="25.5" cy="32" r="1.5" fill="#1c1917"/>',
+        '<circle cx="38.5" cy="32" r="1.5" fill="#1c1917"/>',
+        '<rect x="20" y="36" width="24" height="12" rx="6" fill="#8c5a3c"/>',
+        '<circle cx="27" cy="41.2" r="2" fill="#291d18"/>',
+        '<circle cx="37" cy="41.2" r="2" fill="#291d18"/>',
+        '<circle cx="32" cy="46.5" r="4.3" fill="none" stroke="#fbbf24" stroke-width="2.6"/>',
+      ].join(''),
+    },
+    {
+      id: 'bajie',
+      name: '豬八戒',
+      title: '天蓬元帥 • 九齒釘耙',
+      color: '#2f9e66',
+      bg: '#ecfdf5',
+      svgBody: [
+        '<circle cx="32" cy="32" r="30" fill="#dcfce7"/>',
+        '<path d="M15 58 C17 47 47 47 49 58 Z" fill="#1e293b"/>',
+        '<path d="M26 48 L32 56 L38 48" fill="#fbcfe8"/>',
+        '<path d="M18 25 C8 18 6 31 15 36 Z" fill="#f9a8d4" stroke="#ec4899" stroke-width="1.5" stroke-linejoin="round"/>',
+        '<path d="M46 25 C56 18 58 31 49 36 Z" fill="#f9a8d4" stroke="#ec4899" stroke-width="1.5" stroke-linejoin="round"/>',
+        '<circle cx="32" cy="35" r="16.5" fill="#fbcfe8"/>',
+        '<path d="M17.5 25 C19 13.5 45 13.5 46.5 25 Z" fill="#1e293b"/>',
+        '<rect x="17" y="23" width="30" height="3.6" rx="1.8" fill="#fbbf24"/>',
+        '<ellipse cx="25" cy="32" rx="2.4" ry="2.7" fill="#1e293b"/>',
+        '<ellipse cx="39" cy="32" rx="2.4" ry="2.7" fill="#1e293b"/>',
+        '<circle cx="24.3" cy="31.1" r="0.9" fill="#ffffff"/>',
+        '<circle cx="38.3" cy="31.1" r="0.9" fill="#ffffff"/>',
+        '<ellipse cx="20" cy="37.5" rx="3.2" ry="2" fill="#f472b6" opacity="0.55"/>',
+        '<ellipse cx="44" cy="37.5" rx="3.2" ry="2" fill="#f472b6" opacity="0.55"/>',
+        '<ellipse cx="32" cy="38.5" rx="7.2" ry="5" fill="#f472b6"/>',
+        '<ellipse cx="29.3" cy="38.5" rx="1.6" ry="2.1" fill="#9d174d"/>',
+        '<ellipse cx="34.7" cy="38.5" rx="1.6" ry="2.1" fill="#9d174d"/>',
+        '<path d="M27.5 45.5 Q32 48.5 36.5 45.5" fill="none" stroke="#9d174d" stroke-width="2" stroke-linecap="round"/>',
+      ].join(''),
+    },
   ];
 
-  const TOKEN_OPTIONS = ['🚗', '🛵', '🚂', '🚢', '✈️', '🧋', '🐢', '🐻'];
+  const CHARACTER_MAP = {};
+  for (let i = 0; i < CHARACTERS.length; i++) {
+    CHARACTER_MAP[CHARACTERS[i].id] = CHARACTERS[i];
+  }
+
+  const DEFAULT_PLAYERS = CHARACTERS.map((ch) => ({
+    name: ch.name,
+    color: ch.color,
+    token: ch.id,
+  }));
+
+  function getCharacter(tokenId) {
+    if (tokenId && CHARACTER_MAP[tokenId]) {
+      return CHARACTER_MAP[tokenId];
+    }
+    return CHARACTERS[0];
+  }
+
+  function renderCharacterAvatar(tokenId, opts) {
+    const ch = getCharacter(tokenId);
+    const options = opts || {};
+    const cls = options.className ? ` class="${escapeHtml(options.className)}"` : '';
+    const sizeAttr =
+      typeof options.size === 'number'
+        ? ` width="${options.size}" height="${options.size}"`
+        : '';
+    return `<svg${cls}${sizeAttr} viewBox="0 0 64 64" aria-hidden="true" focusable="false">${ch.svgBody}</svg>`;
+  }
 
   const SPECIAL_STYLE = {
     start: { fill: '#16a34a', text: '起', label: '起點' },
@@ -528,6 +667,7 @@
         const tx = base.x + ox;
         const ty = base.y + oy;
 
+        const ch = getCharacter(p.token);
         let tokenEl = tokensLayer.querySelector(
           `[data-player-id="${p.id}"]`
         );
@@ -535,6 +675,7 @@
           tokenEl = svgEl('g', {
             class: 'player-token',
             'data-player-id': p.id,
+            'data-token-id': ch.id,
           });
           const inner = svgEl('g', {
             class: 'player-token-inner',
@@ -542,28 +683,31 @@
           const ring = svgEl('circle', {
             cx: 0,
             cy: 0,
-            r: 13,
+            r: 15,
             fill: p.color,
             stroke: '#ffffff',
             'stroke-width': 2.5,
           });
-          const emoji = svgEl('text', {
-            x: 0,
-            y: 5,
-            'font-size': '14',
-            'text-anchor': 'middle',
-            'pointer-events': 'none',
+          const avatarSvg = svgEl('svg', {
+            viewBox: '0 0 64 64',
+            x: -13,
+            y: -13,
+            width: 26,
+            height: 26,
           });
-          emoji.textContent = p.token;
+          avatarSvg.innerHTML = ch.svgBody;
           inner.appendChild(ring);
-          inner.appendChild(emoji);
+          inner.appendChild(avatarSvg);
           tokenEl.appendChild(inner);
           tokensLayer.appendChild(tokenEl);
         } else {
           const ring = tokenEl.querySelector('circle');
           if (ring) ring.setAttribute('fill', p.color);
-          const emoji = tokenEl.querySelector('text');
-          if (emoji) emoji.textContent = p.token;
+          if (tokenEl.getAttribute('data-token-id') !== ch.id) {
+            const avatarSvg = tokenEl.querySelector('svg');
+            if (avatarSvg) avatarSvg.innerHTML = ch.svgBody;
+            tokenEl.setAttribute('data-token-id', ch.id);
+          }
         }
 
         tokenEl.setAttribute('data-node-id', p.nodeId);
@@ -593,37 +737,83 @@
     const list = document.getElementById('setup-players-list');
     if (!list) return;
 
+    const defaultNames = new Set(
+      CHARACTERS.map((c) => c.name).concat(['玩家 1', '玩家 2', '玩家 3', '玩家 4'])
+    );
+
     const existing = list.querySelectorAll('.setup-player-row');
     const saved = [];
     for (let i = 0; i < existing.length; i++) {
       const row = existing[i];
       const nameInput = row.querySelector('input[type="text"]');
       const colorInput = row.querySelector('input[type="color"]');
-      const tokenSelect = row.querySelector('select');
+      const activeCharBtn = row.querySelector('.char-pick-btn.is-selected');
+      const fallbackPreset = DEFAULT_PLAYERS[i] || DEFAULT_PLAYERS[0];
       saved.push({
-        name: nameInput ? nameInput.value : DEFAULT_PLAYERS[i].name,
-        color: colorInput ? colorInput.value : DEFAULT_PLAYERS[i].color,
-        token: tokenSelect ? tokenSelect.value : DEFAULT_PLAYERS[i].token,
+        name: nameInput ? nameInput.value : fallbackPreset.name,
+        color: colorInput ? colorInput.value : fallbackPreset.color,
+        token: activeCharBtn
+          ? activeCharBtn.getAttribute('data-char-id')
+          : fallbackPreset.token,
       });
     }
 
     list.innerHTML = '';
     for (let i = 0; i < count; i++) {
-      const preset = saved[i] || DEFAULT_PLAYERS[i];
+      const preset = saved[i] || DEFAULT_PLAYERS[i] || DEFAULT_PLAYERS[0];
+      const selectedChar = getCharacter(preset.token);
       const row = document.createElement('div');
       row.className = 'setup-player-row';
+      row.setAttribute('data-selected-char', selectedChar.id);
 
-      const optionsHtml = TOKEN_OPTIONS.map(
-        (tk) =>
-          `<option value="${tk}"${tk === preset.token ? ' selected' : ''}>${tk}</option>`
-      ).join('');
+      const pickerHtml = CHARACTERS.map((ch) => {
+        const isSelected = ch.id === selectedChar.id;
+        return `
+          <button
+            type="button"
+            class="char-pick-btn${isSelected ? ' is-selected' : ''}"
+            data-char-id="${escapeHtml(ch.id)}"
+            aria-pressed="${isSelected ? 'true' : 'false'}"
+          >
+            <span class="char-pick-avatar">${renderCharacterAvatar(ch.id, { className: 'char-pick-svg', size: 38 })}</span>
+            <span class="char-pick-name">${escapeHtml(ch.name)}</span>
+          </button>
+        `;
+      }).join('');
 
       row.innerHTML = `
-        <span style="font-weight:800;color:#0b4f6c;min-width:26px;">P${i + 1}</span>
-        <input type="text" maxlength="12" value="${escapeHtml(preset.name)}" aria-label="玩家 ${i + 1} 名稱" placeholder="玩家 ${i + 1}" />
-        <input type="color" value="${escapeHtml(preset.color)}" aria-label="玩家 ${i + 1} 代表色" />
-        <select aria-label="玩家 ${i + 1} 棋子">${optionsHtml}</select>
+        <div class="setup-player-top">
+          <span class="setup-player-tag">P${i + 1}</span>
+          <input type="text" maxlength="12" value="${escapeHtml(preset.name)}" aria-label="玩家 ${i + 1} 名稱" placeholder="${escapeHtml(selectedChar.name)}" />
+          <input type="color" value="${escapeHtml(preset.color)}" aria-label="玩家 ${i + 1} 代表色" />
+        </div>
+        <div class="setup-char-picker" role="group" aria-label="玩家 ${i + 1} Q版角色選擇">
+          ${pickerHtml}
+        </div>
       `;
+
+      const nameInput = row.querySelector('input[type="text"]');
+      const charBtns = row.querySelectorAll('.char-pick-btn');
+      for (let b = 0; b < charBtns.length; b++) {
+        charBtns[b].addEventListener('click', () => {
+          const pickedId = charBtns[b].getAttribute('data-char-id');
+          const pickedChar = getCharacter(pickedId);
+          row.setAttribute('data-selected-char', pickedChar.id);
+          for (let k = 0; k < charBtns.length; k++) {
+            const active = charBtns[k] === charBtns[b];
+            charBtns[k].classList.toggle('is-selected', active);
+            charBtns[k].setAttribute('aria-pressed', active ? 'true' : 'false');
+          }
+          if (nameInput) {
+            const curVal = nameInput.value.trim();
+            if (!curVal || defaultNames.has(curVal)) {
+              nameInput.value = pickedChar.name;
+            }
+            nameInput.placeholder = pickedChar.name;
+          }
+        });
+      }
+
       list.appendChild(row);
     }
   }
@@ -636,15 +826,20 @@
     const configs = [];
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i];
+      const fallbackPreset = DEFAULT_PLAYERS[i] || DEFAULT_PLAYERS[0];
       const nameInput = row.querySelector('input[type="text"]');
       const colorInput = row.querySelector('input[type="color"]');
-      const tokenSelect = row.querySelector('select');
+      const activeCharBtn = row.querySelector('.char-pick-btn.is-selected');
+      const tokenId = activeCharBtn
+        ? activeCharBtn.getAttribute('data-char-id')
+        : row.getAttribute('data-selected-char') || fallbackPreset.token;
+      const pickedChar = getCharacter(tokenId);
       const rawName = nameInput ? nameInput.value.trim() : '';
       configs.push({
         id: `p${i + 1}`,
-        name: rawName || DEFAULT_PLAYERS[i].name,
-        color: colorInput ? colorInput.value : DEFAULT_PLAYERS[i].color,
-        token: tokenSelect ? tokenSelect.value : DEFAULT_PLAYERS[i].token,
+        name: rawName || pickedChar.name,
+        color: colorInput ? colorInput.value : fallbackPreset.color,
+        token: pickedChar.id,
       });
     }
     return configs;
@@ -801,13 +996,11 @@
       }
 
       const locName = currentNode ? currentNode.name : '未知';
+      const activeChar = getCharacter(activePlayer.token);
       turnPanel.innerHTML = `
-        <div class="active-player-badge" style="border-left-color:${escapeHtml(activePlayer.color)}">
-          <span class="active-player-token" aria-hidden="true">${escapeHtml(activePlayer.token)}</span>
-          <div class="active-player-meta">
-            <span class="active-player-name">${escapeHtml(activePlayer.name)}</span>
-            <span class="active-player-sub">目前位置：${escapeHtml(locName)} • 現金 ${formatMoney(activePlayer.cash)}</span>
-          </div>
+        <div class="turn-header-bar">
+          <span class="turn-round-pill">第 ${state.turnNumber} 回合</span>
+          <span class="turn-player-pill" style="color:${escapeHtml(activePlayer.color)}">輪到：${escapeHtml(activePlayer.name)}</span>
         </div>
         <div class="dice-stage">
           <div class="dice-row" style="display:flex;gap:8px;align-items:center;">
@@ -815,6 +1008,19 @@
             ${showTwoDice ? `<span class="die-face${rollingCls}">${die2Display}</span>` : ''}
           </div>
           ${totalHtml}
+        </div>
+        <div class="active-avatar-showcase" style="--player-color:${escapeHtml(activePlayer.color)};border-color:${escapeHtml(activePlayer.color)}">
+          <div class="active-avatar-portrait" style="border-color:${escapeHtml(activePlayer.color)};background:${escapeHtml(activeChar.bg)}">
+            ${renderCharacterAvatar(activePlayer.token, { className: 'active-avatar-svg', size: 88 })}
+          </div>
+          <div class="active-avatar-details">
+            <div class="active-avatar-title-row">
+              <span class="active-player-name">${escapeHtml(activePlayer.name)}</span>
+              <span class="active-char-tag">${escapeHtml(activeChar.name)}</span>
+            </div>
+            <span class="active-char-epithet">${escapeHtml(activeChar.title)}</span>
+            <span class="active-player-sub">📍 ${escapeHtml(locName)} • 💰 ${formatMoney(activePlayer.cash)}</span>
+          </div>
         </div>
         ${itemsToolbarHtml}
         <div class="turn-actions">
@@ -875,7 +1081,7 @@
 
           return `
             <div class="player-card${isActive ? ' is-active' : ''}${p.bankrupt ? ' is-bankrupt' : ''}">
-              <div class="player-card-swatch" style="background:${escapeHtml(p.color)}">${escapeHtml(p.token)}</div>
+              <div class="player-card-swatch" style="border-color:${escapeHtml(p.color)};background:${escapeHtml(getCharacter(p.token).bg)}">${renderCharacterAvatar(p.token, { className: 'player-card-avatar-svg', size: 34 })}</div>
               <div class="player-card-info">
                 <div class="player-card-name">
                   <span>${escapeHtml(p.name)}</span>
@@ -1291,7 +1497,7 @@
     openModal(
       titleId,
       `
-        <h2 id="${titleId}" class="modal-title">${escapeHtml(player.token)} ${escapeHtml(player.name)} 的土地清單</h2>
+        <h2 id="${titleId}" class="modal-title"><span class="inline-char-avatar">${renderCharacterAvatar(player.token, { size: 28 })}</span> ${escapeHtml(player.name)} 的土地清單</h2>
         <p class="modal-desc">共持有 <strong>${ownedIds.length}</strong> 處土地 • 現金 ${formatMoney(player.cash)} • 總資產 ${formatMoney(State.calcPlayerNetWorth(state, player.id))}</p>
         <table class="property-list-table">
           <thead><tr><th>縣市</th><th>區域</th><th>等級</th><th>過路費</th><th>出售價</th></tr></thead>
@@ -1360,7 +1566,7 @@
           <h2 id="${titleId}" class="modal-title">${escapeHtml(node.name)}</h2>
           <p class="modal-desc">
             區域：<strong style="color:${escapeHtml(region.color)}">${escapeHtml(region.name)}</strong><br />
-            擁有者：<strong>${owner ? `${escapeHtml(owner.token)} ${escapeHtml(owner.name)}${monopoly ? '（獨佔 1.5x）' : ''}` : '尚未售出'}</strong><br />
+            擁有者：<strong>${owner ? `<span class="inline-char-avatar">${renderCharacterAvatar(owner.token, { size: 22 })}</span> ${escapeHtml(owner.name)}${monopoly ? '（獨佔 1.5x）' : ''}` : '尚未售出'}</strong><br />
             地價：${formatMoney(node.price)} • 升級費：${formatMoney(node.upgradeCost)}／級${owner ? ` • 目前過路費：<strong>${formatMoney(curRent)}</strong>` : ''}${specialRuleNote}
           </p>
           <table class="property-list-table">
@@ -1400,7 +1606,7 @@
         return `
           <tr>
             <td>${medals[idx] || idx + 1}</td>
-            <td><strong>${escapeHtml(p.token)} ${escapeHtml(p.name)}</strong>${p.bankrupt ? ' <span class="player-status-pill">破產</span>' : ''}</td>
+            <td><strong><span class="inline-char-avatar">${renderCharacterAvatar(p.token, { size: 24 })}</span> ${escapeHtml(p.name)}</strong>${p.bankrupt ? ' <span class="player-status-pill">破產</span>' : ''}</td>
             <td>${ownedCount} 處</td>
             <td>${formatMoney(p.cash)}</td>
             <td><strong>${formatMoney(net)}</strong></td>
@@ -1414,7 +1620,7 @@
     openModal(
       titleId,
       `
-        <h2 id="${titleId}" class="modal-title" style="text-align:center;">🎉 遊戲結束！${escapeHtml(winner.token)} ${escapeHtml(winner.name)} 獲勝！</h2>
+        <h2 id="${titleId}" class="modal-title" style="text-align:center;">🎉 遊戲結束！<span class="inline-char-avatar">${renderCharacterAvatar(winner.token, { size: 32 })}</span> ${escapeHtml(winner.name)} 獲勝！</h2>
         <p class="modal-desc" style="text-align:center;">共歷時 <strong>${state.turnNumber}</strong> 回合，最終排名如下：</p>
         <table class="property-list-table">
           <thead><tr><th>名次</th><th>玩家</th><th>土地</th><th>現金</th><th>總資產</th></tr></thead>
@@ -1707,6 +1913,9 @@
   }
 
   const UI = {
+    CHARACTERS,
+    getCharacter,
+    renderCharacterAvatar,
     formatMoney,
     renderSetupRows,
     readSetupConfigs,
