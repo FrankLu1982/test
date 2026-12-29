@@ -995,5 +995,71 @@ test('State.cloneGameState normalizes ACTION->READY, caps log to 60, backfills m
   assert.throws(() => State.cloneGameState({ players: [] }), /Invalid game state/);
 });
 
+test('State save/load stays consistent in memory when getItem succeeds but setItem throws QuotaExceededError', () => {
+  const writeFailingStorage = {
+    getItem: () => null,
+    setItem() {
+      throw new Error('QuotaExceededError');
+    },
+  };
+  const s1 = State.createGameState([
+    { id: 'p1', name: '阿明', color: '#e05a47', token: 'nezha', isCpu: false },
+    { id: 'p2', name: '小美', color: '#2b82c9', token: 'wukong', isCpu: false },
+  ]);
+  s1.turnNumber = 11;
+  const s2 = State.createGameState([
+    { id: 'p1', name: '阿明', color: '#e05a47', token: 'nezha', isCpu: false },
+    { id: 'p2', name: '小美', color: '#2b82c9', token: 'wukong', isCpu: false },
+  ]);
+  s2.turnNumber = 22;
+
+  const r1 = State.saveToSlot(s1, { storage: writeFailingStorage });
+  assert.equal(r1.ok, true);
+  assert.equal(r1.slotIndex, 0);
+
+  const listed = State.listSaveSlots(writeFailingStorage);
+  assert.equal(listed[0].summary.turnNumber, 11);
+
+  const loaded = State.loadFromSlot(0, writeFailingStorage);
+  assert.equal(loaded.ok, true);
+  assert.equal(loaded.state.turnNumber, 11);
+
+  const r2 = State.saveToSlot(s2, { storage: writeFailingStorage });
+  assert.equal(r2.ok, true);
+  assert.equal(r2.slotIndex, 1);
+
+  State.clearSaveSlot(0, writeFailingStorage);
+  State.clearSaveSlot(1, writeFailingStorage);
+});
+
+test('State.listSaveSlots and loadFromSlot reject malformed players, out-of-bounds activePlayerIndex, and null decks as empty', () => {
+  const malformedStorage = {
+    getItem: () =>
+      JSON.stringify([
+        {
+          slotIndex: 0,
+          savedAt: Date.now(),
+          savedAtText: '2026/12/29 10:00',
+          summary: { headline: 'bad', playersLine: 'bad' },
+          state: {
+            players: [null, null],
+            activePlayerIndex: 99,
+            properties: {},
+            decks: null,
+          },
+        },
+        null,
+        null,
+        null,
+        null,
+      ]),
+    setItem: () => {},
+  };
+
+  assert.deepEqual(State.listSaveSlots(malformedStorage), [null, null, null, null, null]);
+  assert.deepEqual(State.loadFromSlot(0, malformedStorage), { ok: false, reason: 'EMPTY' });
+});
+
+
 
 

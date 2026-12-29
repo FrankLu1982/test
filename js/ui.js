@@ -2266,8 +2266,8 @@
           ? `data-overwrite-slot="${i}"`
           : `data-load-slot="${i}"`;
         const mainAria = isOverwrite
-          ? `第 ${slotNum} 格：覆蓋此格並存入目前進度（${timeText} ${headline}）`
-          : `讀取第 ${slotNum} 格：${timeText} ${headline}`;
+          ? `覆蓋 第 ${slotNum} 格 ${timeText} ${headline} ${playersLine}`
+          : `讀取 第 ${slotNum} 格 ${timeText} ${headline} ${playersLine}`;
 
         cardsHtml.push(`
           <div class="save-slot-card${isOverwrite ? ' is-overwrite' : ''}" data-slot-index="${i}">

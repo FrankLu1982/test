@@ -980,11 +980,36 @@ test('UI.showSaveSlotsModal renders sibling buttons, refreshes in place on clear
   assert.ok(actionModal.innerHTML.includes('阿明 $15,000(0地)'));
   assert.ok(!/<button[^>]*>(?:(?!<\/button>)[\s\S])*?<button/.test(actionModal.innerHTML), 'must not nest <button> inside <button>');
   assert.ok(/data-clear-slot="0"[^>]*aria-label="[^"]*清除/.test(actionModal.innerHTML), 'clear button aria-label must include visible text 清除');
+  assert.ok(
+    /data-load-slot="0"[^>]*aria-label="[^"]*第 1 格 2026\/12\/29 10:00 第 8 回合 • 輪到：阿明（起點） 阿明 \$15,000\(0地\)/.test(actionModal.innerHTML),
+    'load button aria-label must include contiguous slot label, timestamp, headline, and playersLine'
+  );
 
   clearBtn0 = null;
   clearListener();
   assert.equal(clearedIdx, 0);
   assert.ok(!actionModal.innerHTML.includes('2026/12/29 10:00'), 'modal should refresh in place after clearing slot');
+
+  UI.showSaveSlotsModal(
+    [
+      {
+        slotIndex: 0,
+        savedAt: Date.now(),
+        savedAtText: '2026/12/29 10:00',
+        summary: State.buildSaveSummary(s),
+        state: s,
+      },
+      null,
+      null,
+      null,
+      null,
+    ],
+    { mode: 'overwrite' }
+  );
+  assert.ok(
+    /data-overwrite-slot="0"[^>]*aria-label="[^"]*第 1 格 2026\/12\/29 10:00 第 8 回合 • 輪到：阿明（起點） 阿明 \$15,000\(0地\)/.test(actionModal.innerHTML),
+    'overwrite button aria-label must include contiguous slot label, timestamp, headline, and playersLine'
+  );
 
   UI.closeModal();
   assert.equal(setupModal.getAttribute('inert'), null);

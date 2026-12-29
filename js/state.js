@@ -210,6 +210,7 @@
   const SAVE_SLOT_COUNT = 5;
   const MAX_SAVED_LOG_ENTRIES = 60;
   let memorySaveSlots = new Array(SAVE_SLOT_COUNT).fill(null);
+  const unwritableStorages = typeof WeakSet === 'function' ? new WeakSet() : null;
 
   function pad2(n) {
     return String(n).padStart(2, '0');
@@ -223,9 +224,59 @@
     return `${d.getFullYear()}/${pad2(d.getMonth() + 1)}/${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
   }
 
+  function isValidGameStateShape(state) {
+    if (
+      !state ||
+      typeof state !== 'object' ||
+      !Array.isArray(state.players) ||
+      state.players.length < 2 ||
+      state.players.length > 4
+    ) {
+      return false;
+    }
+    for (let i = 0; i < state.players.length; i++) {
+      const p = state.players[i];
+      if (
+        !p ||
+        typeof p !== 'object' ||
+        typeof p.id !== 'string' ||
+        typeof p.name !== 'string' ||
+        typeof p.nodeId !== 'string' ||
+        typeof p.cash !== 'number' ||
+        !Number.isFinite(p.cash)
+      ) {
+        return false;
+      }
+    }
+    if (
+      typeof state.activePlayerIndex !== 'number' ||
+      !Number.isInteger(state.activePlayerIndex) ||
+      state.activePlayerIndex < 0 ||
+      state.activePlayerIndex >= state.players.length
+    ) {
+      return false;
+    }
+    if (!state.properties || typeof state.properties !== 'object' || Array.isArray(state.properties)) {
+      return false;
+    }
+    if (
+      !state.decks ||
+      typeof state.decks !== 'object' ||
+      !state.decks.chance ||
+      !Array.isArray(state.decks.chance.draw) ||
+      !Array.isArray(state.decks.chance.discard) ||
+      !state.decks.fate ||
+      !Array.isArray(state.decks.fate.draw) ||
+      !Array.isArray(state.decks.fate.discard)
+    ) {
+      return false;
+    }
+    return true;
+  }
+
   function cloneGameState(state) {
-    if (!state || !Array.isArray(state.players) || state.players.length < 2 || state.players.length > 4) {
-      throw new Error('Invalid game state: players must be an array of 2 to 4 players');
+    if (!isValidGameStateShape(state)) {
+      throw new Error('Invalid game state: players, activePlayerIndex, properties, or decks invalid');
     }
 
     const cloned = JSON.parse(JSON.stringify(state));
@@ -342,10 +393,7 @@
         typeof entry.savedAtText === 'string' &&
         entry.summary &&
         typeof entry.summary === 'object' &&
-        entry.state &&
-        Array.isArray(entry.state.players) &&
-        entry.state.players.length >= 2 &&
-        entry.state.players.length <= 4
+        isValidGameStateShape(entry.state)
     );
   }
 
@@ -364,7 +412,7 @@
 
   function readRawSlots(storage) {
     const target = resolveStorage(storage);
-    if (!target) {
+    if (!target || (unwritableStorages && unwritableStorages.has(target))) {
       return normalizeSlotsArray(memorySaveSlots);
     }
     let raw;
@@ -387,12 +435,12 @@
   function writeRawSlots(slots, storage) {
     const normalized = normalizeSlotsArray(slots);
     const target = resolveStorage(storage);
-    if (target) {
+    if (target && !(unwritableStorages && unwritableStorages.has(target))) {
       try {
         target.setItem(SAVE_STORAGE_KEY, JSON.stringify(normalized));
         return normalized;
       } catch (_err) {
-        // Fall through to in-memory fallback
+        if (unwritableStorages) unwritableStorages.add(target);
       }
     }
     memorySaveSlots = normalized.map((entry) =>
