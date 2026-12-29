@@ -254,7 +254,9 @@
           UI.showToast(`抽中：${segment.label}`, segment.kind === 'jail' ? 'loss' : 'gain');
         }
 
-        if (result.returnedTo) {
+        if (result.stayedOnIsland) {
+          addLog(`${player.name} 留在${islandName}觀光一回合，下回合可再轉一次轉盤！`);
+        } else if (result.returnedTo) {
           const portName = BOARD.NODES[result.returnedTo]
             ? BOARD.NODES[result.returnedTo].name
             : result.returnedTo;

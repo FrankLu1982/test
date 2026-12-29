@@ -381,69 +381,102 @@
     { from: 'kaohsiung_airport', to: 'taipei_airport', kind: 'air', cost: 0, label: '搭機飛往台北機場' },
   ];
 
-  // Common small prizes/penalties shared by all 3 offshore island wheels
-  const COMMON_WHEEL_SEGMENTS = [
-    { id: 'plus_1000', label: '+$1,000', short: '+$1000', kind: 'cash', amount: 1000, color: '#2b9c7e', desc: '獲得觀光補助 $1,000！' },
-    { id: 'minus_500', label: '-$500', short: '-$500', kind: 'cash', amount: -500, color: '#d97706', desc: '海風吹壞裝備，支出 $500。' },
-    { id: 'plus_500', label: '+$500', short: '+$500', kind: 'cash', amount: 500, color: '#0ea5a4', desc: '獲得伴手禮獎金 $500！' },
-    { id: 'jail_1', label: '拘留一天', short: '拘留1天', kind: 'jail', color: '#dc2626', desc: '誤觸管制區，送入留置所拘留 1 回合！' },
-    { id: 'plus_800', label: '+$800', short: '+$800', kind: 'cash', amount: 800, color: '#3b82f6', desc: '漁港大豐收，獲得 $800！' },
-    { id: 'minus_800', label: '-$800', short: '-$800', kind: 'cash', amount: -800, color: '#b45309', desc: '船班延誤改簽，損失 $800。' },
-    { id: 'plus_200', label: '+$200', short: '+$200', kind: 'cash', amount: 200, color: '#10b981', desc: '順利返航，獲贈旅費補貼 $200！' },
-  ];
+  // Build 8 interleaved wheel segments: 3 grand prizes + 1 stay turn + (+2000, +1000, -1000, -500)
+  function buildIslandWheelSegments(grandBase) {
+    return [
+      { ...grandBase, id: `${grandBase.id}_1` },
+      {
+        id: 'plus_2000',
+        label: '+$2,000',
+        short: '+$2000',
+        kind: 'cash',
+        amount: 2000,
+        color: '#10b981',
+        desc: '離島觀光大豐收，獲得獎金 $2,000！',
+      },
+      {
+        id: 'minus_500',
+        label: '-$500',
+        short: '-$500',
+        kind: 'cash',
+        amount: -500,
+        color: '#d97706',
+        desc: '海風吹壞裝備，支出 $500。',
+      },
+      { ...grandBase, id: `${grandBase.id}_2` },
+      {
+        id: 'stay_1',
+        label: '留下觀光一回合',
+        short: '🏖️觀光',
+        kind: 'stay',
+        color: '#0284c7',
+        desc: '離島風光太美，留下觀光一回合！下回合可再轉一次轉盤。',
+      },
+      {
+        id: 'plus_1000',
+        label: '+$1,000',
+        short: '+$1000',
+        kind: 'cash',
+        amount: 1000,
+        color: '#2b9c7e',
+        desc: '獲得觀光補助 $1,000！',
+      },
+      { ...grandBase, id: `${grandBase.id}_3` },
+      {
+        id: 'minus_1000',
+        label: '-$1,000',
+        short: '-$1000',
+        kind: 'cash',
+        amount: -1000,
+        color: '#dc2626',
+        desc: '船班延誤改簽，損失 $1,000。',
+      },
+    ];
+  }
 
   const ISLAND_WHEELS = {
     penghu: {
       islandId: 'penghu',
       name: '澎湖幸運轉盤',
-      segments: [
-        {
-          id: 'grand_choose_dice',
-          label: '自選點數道具',
-          short: '🎯大獎',
-          kind: 'item',
-          item: 'chooseDice',
-          isGrand: true,
-          color: '#f59e0b',
-          desc: '抽中澎湖大獎！獲得「自由選擇骰子點數」道具 ×1。',
-        },
-        ...COMMON_WHEEL_SEGMENTS,
-      ],
+      segments: buildIslandWheelSegments({
+        id: 'grand_choose_dice',
+        label: '自選點數道具',
+        short: '🎯大獎',
+        kind: 'item',
+        item: 'chooseDice',
+        isGrand: true,
+        color: '#f59e0b',
+        desc: '抽中澎湖大獎！獲得「自由選擇骰子點數」道具 ×1。',
+      }),
     },
     kinmen: {
       islandId: 'kinmen',
       name: '金門幸運轉盤',
-      segments: [
-        {
-          id: 'grand_roadblock',
-          label: '擋路柵欄道具',
-          short: '🚧大獎',
-          kind: 'item',
-          item: 'roadblock',
-          isGrand: true,
-          color: '#e05a47',
-          desc: '抽中金門大獎！獲得「擋路柵欄」道具 ×1。',
-        },
-        ...COMMON_WHEEL_SEGMENTS,
-      ],
+      segments: buildIslandWheelSegments({
+        id: 'grand_roadblock',
+        label: '擋路柵欄道具',
+        short: '🚧大獎',
+        kind: 'item',
+        item: 'roadblock',
+        isGrand: true,
+        color: '#e05a47',
+        desc: '抽中金門大獎！獲得「擋路柵欄」道具 ×1。',
+      }),
     },
     lienchiang: {
       islandId: 'lienchiang',
       name: '馬祖幸運轉盤',
-      segments: [
-        {
-          id: 'grand_double_dice',
-          label: '雙骰子五回合',
-          short: '🎲大獎',
-          kind: 'buff',
-          buff: 'doubleDice',
-          turns: 5,
-          isGrand: true,
-          color: '#7c3aed',
-          desc: '抽中馬祖大獎！獲得「雙骰子」效果持續 5 回合。',
-        },
-        ...COMMON_WHEEL_SEGMENTS,
-      ],
+      segments: buildIslandWheelSegments({
+        id: 'grand_double_dice',
+        label: '雙骰子五回合',
+        short: '🎲大獎',
+        kind: 'buff',
+        buff: 'doubleDice',
+        turns: 5,
+        isGrand: true,
+        color: '#7c3aed',
+        desc: '抽中馬祖大獎！獲得「雙骰子」效果持續 5 回合。',
+      }),
     },
   };
 

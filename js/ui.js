@@ -1856,7 +1856,7 @@
       `
         <h2 id="${titleId}" class="modal-title">🎡 ${escapeHtml(wheel.name)}</h2>
         <p class="modal-desc">
-          大獎：<strong>${escapeHtml(segments[0].label)}</strong>！點擊「開始轉動」決定本回合獎懲，結束後返回港口。
+          大獎：<strong>${escapeHtml(segments[0].label)}</strong>（共 3 格）！點擊「開始轉動」決定本回合獎勵；若抽中「留下觀光一回合」，下回合可再轉一次轉盤。
         </p>
         <div class="wheel-stage">
           <div class="wheel-container">
@@ -1898,6 +1898,8 @@
       wheelSpinTimer = setTimeout(() => {
         wheelSpinTimer = null;
         resultBox.textContent = chosenSegment.desc || chosenSegment.label;
+        confirmBtn.textContent =
+          chosenSegment.kind === 'stay' ? '確認（續留觀光）' : '確認並返回';
         spinBtn.classList.add('hidden');
         confirmBtn.classList.remove('hidden');
         confirmBtn.focus();

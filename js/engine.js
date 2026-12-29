@@ -273,6 +273,7 @@
     let ok = true;
     let pendingDebt = null;
     let sentToJail = false;
+    let stayedOnIsland = false;
 
     if (segment.kind === 'cash') {
       if (segment.amount >= 0) {
@@ -282,6 +283,11 @@
         ok = settlement.ok;
         pendingDebt = settlement.pendingDebt || null;
       }
+    } else if (segment.kind === 'stay') {
+      stayedOnIsland = true;
+      player.prevNodeId = null;
+      player.nodeId = islandId;
+      player.islandStay = islandId;
     } else if (segment.kind === 'jail') {
       player.prevNodeId = null;
       player.nodeId = 'jail';
@@ -302,15 +308,17 @@
       player.doubleDiceTurns = (player.doubleDiceTurns || 0) + turns;
     }
 
-    // Finish the 1-turn stay and return to departure port unless detained
-    player.islandStay = null;
+    // Finish the stay and return to departure port unless staying another turn or detained
     let returnedTo = null;
-    if (!sentToJail) {
-      const islandNode = BOARD.NODES[islandId];
-      if (islandNode && islandNode.returnTo) {
-        player.prevNodeId = null;
-        player.nodeId = islandNode.returnTo;
-        returnedTo = islandNode.returnTo;
+    if (!stayedOnIsland) {
+      player.islandStay = null;
+      if (!sentToJail) {
+        const islandNode = BOARD.NODES[islandId];
+        if (islandNode && islandNode.returnTo) {
+          player.prevNodeId = null;
+          player.nodeId = islandNode.returnTo;
+          returnedTo = islandNode.returnTo;
+        }
       }
     }
 
@@ -318,6 +326,7 @@
       ok,
       pendingDebt,
       sentToJail,
+      stayedOnIsland,
       returnedTo,
       desc: segment.desc || segment.label,
     };

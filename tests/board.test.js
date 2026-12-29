@@ -128,15 +128,31 @@ test('ports, airports, TRAVEL_ROUTES, and ISLAND_WHEELS match exact rules', () =
   assert.ok(TRAVEL_ROUTES.some((r) => r.from === 'keelung_port' && r.to === 'lienchiang'));
   assert.ok(TRAVEL_ROUTES.some((r) => r.from === 'taipei_airport' && r.to === 'kaohsiung_airport'));
 
-  // Island wheels: shared small prizes/penalties + distinct grand prizes
-  assert.equal(ISLAND_WHEELS.penghu.segments[0].item, 'chooseDice');
-  assert.equal(ISLAND_WHEELS.kinmen.segments[0].item, 'roadblock');
-  assert.equal(ISLAND_WHEELS.lienchiang.segments[0].buff, 'doubleDice');
-  assert.equal(ISLAND_WHEELS.lienchiang.segments[0].turns, 5);
+  // Island wheels: 8 segments each = 3 grand prizes + 1 stay + (+2000, +1000, -1000, -500)
+  for (const [islandId, expectedGrandCheck] of [
+    ['penghu', (s) => s.kind === 'item' && s.item === 'chooseDice'],
+    ['kinmen', (s) => s.kind === 'item' && s.item === 'roadblock'],
+    ['lienchiang', (s) => s.kind === 'buff' && s.buff === 'doubleDice' && s.turns === 5],
+  ]) {
+    const segs = ISLAND_WHEELS[islandId].segments;
+    assert.equal(segs.length, 8, `${islandId} wheel must have 8 segments`);
+    const grands = segs.filter((s) => s.isGrand);
+    assert.equal(grands.length, 3, `${islandId} wheel must have 3 grand prize segments`);
+    assert.ok(grands.every(expectedGrandCheck), `${islandId} grand segments mismatch`);
 
-  const commonIds = (w) => w.segments.slice(1).map((s) => s.id);
-  assert.deepEqual(commonIds(ISLAND_WHEELS.penghu), commonIds(ISLAND_WHEELS.kinmen));
-  assert.deepEqual(commonIds(ISLAND_WHEELS.kinmen), commonIds(ISLAND_WHEELS.lienchiang));
+    const stays = segs.filter((s) => s.kind === 'stay');
+    assert.equal(stays.length, 1, `${islandId} wheel must have 1 stay segment`);
+
+    const cashAmounts = segs
+      .filter((s) => s.kind === 'cash')
+      .map((s) => s.amount)
+      .sort((a, b) => a - b);
+    assert.deepEqual(cashAmounts, [-1000, -500, 1000, 2000]);
+  }
+
+  const nonGrandIds = (w) => w.segments.filter((s) => !s.isGrand).map((s) => s.id);
+  assert.deepEqual(nonGrandIds(ISLAND_WHEELS.penghu), nonGrandIds(ISLAND_WHEELS.kinmen));
+  assert.deepEqual(nonGrandIds(ISLAND_WHEELS.kinmen), nonGrandIds(ISLAND_WHEELS.lienchiang));
 });
 
 test('CARDS exports >= 14 unique valid Chance and Fate cards referencing valid NODES', () => {

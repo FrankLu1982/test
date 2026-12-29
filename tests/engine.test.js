@@ -194,30 +194,49 @@ test('buying, upgrading up to Lv.4, x1.5 monopoly rent, and selling back at 70%'
   assert.equal(p2.bankrupt, false);
 });
 
-test('island wheel grand prizes grant roadblock (kinmen) and doubleDice x5 (lienchiang), and jail sends to jail', () => {
+test('island wheel grand prizes grant roadblock (kinmen) and doubleDice x5 (lienchiang), and stay keeps player on island for another spin', () => {
   const s = State.createGameState(makePlayers(2));
   const p1 = s.players[0];
 
   p1.nodeId = 'kinmen';
   p1.islandStay = 'kinmen';
-  Engine.applyWheelResult(s, 'kinmen', BOARD.ISLAND_WHEELS.kinmen.segments[0]);
+  const kinmenGrand = BOARD.ISLAND_WHEELS.kinmen.segments.find((x) => x.isGrand);
+  Engine.applyWheelResult(s, 'kinmen', kinmenGrand);
   assert.equal(p1.items.roadblock, 1);
   assert.equal(p1.nodeId, 'keelung_port');
 
   p1.nodeId = 'lienchiang';
   p1.islandStay = 'lienchiang';
-  Engine.applyWheelResult(s, 'lienchiang', BOARD.ISLAND_WHEELS.lienchiang.segments[0]);
+  const mazuGrand = BOARD.ISLAND_WHEELS.lienchiang.segments.find((x) => x.isGrand);
+  Engine.applyWheelResult(s, 'lienchiang', mazuGrand);
   assert.equal(p1.doubleDiceTurns, 5);
   assert.equal(p1.nodeId, 'keelung_port');
 
+  // Sightseeing stay: keeps player on island with islandStay set so next turn spins again
   p1.nodeId = 'penghu';
   p1.islandStay = 'penghu';
-  const jailSeg = BOARD.ISLAND_WHEELS.penghu.segments.find((x) => x.kind === 'jail');
-  const jr = Engine.applyWheelResult(s, 'penghu', jailSeg);
-  assert.equal(jr.sentToJail, true);
-  assert.equal(p1.nodeId, 'jail');
-  assert.equal(p1.inJail, true);
+  const staySeg = BOARD.ISLAND_WHEELS.penghu.segments.find((x) => x.kind === 'stay');
+  assert.ok(staySeg, 'expected stay segment on penghu wheel');
+  const sr = Engine.applyWheelResult(s, 'penghu', staySeg);
+  assert.equal(sr.ok, true);
+  assert.equal(sr.stayedOnIsland, true);
+  assert.equal(sr.returnedTo, null);
+  assert.equal(p1.nodeId, 'penghu');
+  assert.equal(p1.islandStay, 'penghu');
+
+  // After passing turns back to p1, p1 spins again (e.g. +$2,000) and then returns to port
+  Engine.nextTurn(s); // p2
+  Engine.nextTurn(s); // back to p1
+  assert.equal(s.activePlayerId, 'p1');
+  assert.equal(p1.islandStay, 'penghu');
+  const plus2000 = BOARD.ISLAND_WHEELS.penghu.segments.find((x) => x.amount === 2000);
+  const cashBefore = p1.cash;
+  const secondSpin = Engine.applyWheelResult(s, 'penghu', plus2000);
+  assert.equal(secondSpin.stayedOnIsland, false);
+  assert.equal(secondSpin.returnedTo, 'chiayi_port');
+  assert.equal(p1.cash, cashBefore + 2000);
   assert.equal(p1.islandStay, null);
+  assert.equal(p1.nodeId, 'chiayi_port');
 });
 
 test('chance/fate deck reshuffle and negative all_players debt distribution', () => {
@@ -319,11 +338,11 @@ test('wheel cash loss triggers DEBT state when cash is insufficient', () => {
   p1.nodeId = 'penghu';
   p1.islandStay = 'penghu';
 
-  const lossSeg = BOARD.ISLAND_WHEELS.penghu.segments.find((x) => x.amount === -800);
+  const lossSeg = BOARD.ISLAND_WHEELS.penghu.segments.find((x) => x.amount === -1000);
   const res = Engine.applyWheelResult(s, 'penghu', lossSeg);
   assert.equal(res.ok, false);
   assert.equal(s.phase, 'DEBT');
-  assert.equal(s.pendingDebt.amount, 800);
+  assert.equal(s.pendingDebt.amount, 1000);
   assert.equal(p1.islandStay, null);
   assert.equal(p1.nodeId, 'chiayi_port');
 });
