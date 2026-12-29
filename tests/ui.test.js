@@ -212,6 +212,11 @@ test('taiwan-monopoly.html single-file bundle is synced, self-contained, compile
 
   assert.ok(bundle.includes('id="order-modal"'), 'bundle missing #order-modal');
   assert.ok(bundle.includes('id="human-count-group"'), 'bundle missing #human-count-group');
+  assert.ok(bundle.includes('id="top-save-btn"'), 'bundle missing #top-save-btn');
+  assert.ok(bundle.includes('id="top-load-btn"'), 'bundle missing #top-load-btn');
+  assert.ok(bundle.includes('id="top-restart-btn"'), 'bundle missing #top-restart-btn');
+  assert.ok(bundle.includes('id="setup-load-btn"'), 'bundle missing #setup-load-btn');
+  assert.ok(bundle.includes('taiwan_monopoly_saves_v1'), 'bundle missing taiwan_monopoly_saves_v1');
   assert.ok(
     bundle.includes('return `$${num.toLocaleString('),
     'bundle corrupted $$ in formatMoney'
