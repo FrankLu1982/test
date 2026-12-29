@@ -159,3 +159,21 @@ test('index.html exposes total/human count groups and order-modal dialog', () =>
   assert.ok(/id="order-modal"[^>]*role="dialog"/.test(html));
   assert.ok(/id="order-modal"[^>]*aria-modal="true"/.test(html));
 });
+
+test('js/main.js defines CPU_THINK_MS = 2000, updates SVG dice via UI.updateDieFace, and wires all CPU helpers', () => {
+  const mainPath = path.resolve(__dirname, '../js/main.js');
+  const src = fs.readFileSync(mainPath, 'utf8');
+
+  assert.ok(src.includes('CPU_THINK_MS = 2000'), 'must define CPU_THINK_MS = 2000');
+  assert.ok(src.includes('UI.updateDieFace'), 'must update dice via UI.updateDieFace');
+  assert.ok(
+    !src.includes('.textContent = String(rollingDie'),
+    'must not overwrite SVG dice with plain text digits'
+  );
+  assert.ok(src.includes('Engine.rollTurnOrder'));
+  assert.ok(src.includes('Engine.chooseCpuTurnStartAction'));
+  assert.ok(src.includes('Engine.chooseCpuEdge'));
+  assert.ok(src.includes('Engine.chooseCpuLandingDecision'));
+  assert.ok(src.includes('Engine.chooseCpuDebtAction'));
+  assert.ok(src.includes('is-cpu-clicking'));
+});

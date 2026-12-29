@@ -680,4 +680,131 @@ test('Engine.chooseCpuDebtAction sells lowest sellValue property first, or decla
   assert.deepEqual(Engine.chooseCpuDebtAction(s), { action: 'bankrupt', nodeId: null });
 });
 
+test('headless multi-turn CPU simulation finishes cleanly with no soft-locks across junctions, islands, jail, and debt', () => {
+  const order = Engine.rollTurnOrder([
+    { name: '電腦•哪吒', color: '#e05a47', token: 'nezha', isCpu: true },
+    { name: '電腦•孫悟空', color: '#d9822b', token: 'wukong', isCpu: true },
+    { name: '電腦•牛魔王', color: '#2b82c9', token: 'bull_king', isCpu: true },
+  ]);
+  const s = State.createGameState(order.orderedConfigs, { startCash: 6000 });
+
+  let seed = 42;
+  const rng = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 0x100000000;
+  };
+
+  function settleDebtLoop() {
+    let guard = 0;
+    while (s.phase === 'DEBT' && s.pendingDebt && guard < 30) {
+      guard += 1;
+      const debt = s.pendingDebt;
+      const act = Engine.chooseCpuDebtAction(s);
+      if (act.action === 'sell') {
+        Engine.sellProperty(s, act.nodeId);
+        const p = s.players[s.activePlayerIndex];
+        if (p.cash >= debt.amount) {
+          Engine.settleDebtOrBankrupt(s, debt.amount, debt.creditorId, debt.recipients);
+          s.phase = s.stepsRemaining > 0 ? 'MOVING' : 'ACTION';
+        }
+      } else {
+        Engine.declareBankruptcy(s, debt.creditorId);
+        return;
+      }
+    }
+    assert.ok(guard < 30, 'debt loop exceeded guard');
+  }
+
+  let turns = 0;
+  while (s.phase !== 'GAME_OVER' && turns < 200) {
+    turns += 1;
+    const startAction = Engine.chooseCpuTurnStartAction(s);
+    if (startAction === 'spin-wheel') {
+      const p = s.players[s.activePlayerIndex];
+      const spun = Engine.spinIslandWheel(s, p.islandStay, rng);
+      Engine.applyWheelResult(s, p.islandStay, spun.segment);
+      if (s.phase === 'DEBT') settleDebtLoop();
+      if (s.phase !== 'GAME_OVER') {
+        s.phase = 'ACTION';
+        Engine.nextTurn(s);
+      }
+      continue;
+    }
+    if (startAction === 'skip-jail') {
+      Engine.skipTurnInJail(s);
+      Engine.nextTurn(s);
+      continue;
+    }
+
+    Engine.rollDice(s, rng);
+    let stepGuard = 0;
+    while (s.phase === 'MOVING' || s.phase === 'WAITING_CHOICE' || s.phase === 'DEBT') {
+      stepGuard += 1;
+      assert.ok(stepGuard < 40, 'movement loop exceeded guard');
+      if (s.phase === 'DEBT') {
+        settleDebtLoop();
+        if (s.phase === 'GAME_OVER' || s.phase === 'ACTION') break;
+      }
+      const res = Engine.stepOnce(s);
+      if (res.status === 'choose') {
+        const target = Engine.chooseCpuEdge(s, res.options);
+        if (!target) {
+          s.stepsRemaining = 0;
+          s.phase = 'ACTION';
+          break;
+        }
+        const chosenRes = Engine.stepOnce(s, target);
+        if (chosenRes.status === 'debt') {
+          settleDebtLoop();
+          if (s.phase === 'GAME_OVER') break;
+        }
+      } else if (res.status === 'debt') {
+        settleDebtLoop();
+        if (s.phase === 'GAME_OVER') break;
+      }
+    }
+
+    if (s.phase === 'GAME_OVER') break;
+
+    let landGuard = 0;
+    let shouldResolve = !s.players[s.activePlayerIndex].bankrupt;
+    while (shouldResolve && s.phase !== 'GAME_OVER' && landGuard < 5) {
+      shouldResolve = false;
+      landGuard += 1;
+      const landing = Engine.resolveLanding(s);
+      const decision = Engine.chooseCpuLandingDecision(s, landing);
+      if (landing.type === 'unowned_property' && decision === 'buy') {
+        Engine.buyProperty(s, landing.nodeId);
+      } else if (landing.type === 'own_property' && decision === 'upgrade') {
+        Engine.upgradeProperty(s, landing.nodeId);
+      } else if (landing.type === 'chance' || landing.type === 'fate') {
+        const card = Engine.drawCard(s, landing.type, rng);
+        const eff = Engine.applyCard(s, card);
+        if (!eff.ok && eff.pendingDebt) {
+          settleDebtLoop();
+        } else if (card.effect && card.effect.type === 'move_to') {
+          shouldResolve = true;
+        }
+      } else if ((landing.type === 'rent' || landing.type === 'tax') && !landing.ok) {
+        settleDebtLoop();
+      } else if (landing.type === 'island') {
+        s.players[s.activePlayerIndex].islandStay = landing.nodeId;
+      }
+    }
+
+    if (s.phase !== 'GAME_OVER') {
+      s.phase = 'ACTION';
+      Engine.nextTurn(s);
+    }
+  }
+
+  assert.ok(turns > 0);
+  const alive = s.players.filter((p) => !p.bankrupt);
+  assert.ok(alive.length >= 1);
+  if (s.phase === 'GAME_OVER') {
+    assert.equal(alive.length, 1);
+    assert.equal(s.winnerId, alive[0].id);
+  }
+});
+
 

@@ -3,19 +3,58 @@
 
   const STEP_MS = 1000;
   const ROLL_ANIM_MS = 780;
+  const ORDER_ROLL_ANIM_MS = 950;
   const FLICKER_MS = 85;
+  const CPU_THINK_MS = 2000;
+  const CPU_CLICK_HIGHLIGHT_MS = 520;
 
   let state = null;
   let stepTimer = null;
   let rollTimer = null;
   let rollFlickerTimer = null;
+  let orderRollTimer = null;
+  let orderFlickerTimer = null;
+  let cpuThinkTimer = null;
+  let cpuClickTimer = null;
   let rollingDie1 = null;
   let rollingDie2 = null;
   let isRolling = false;
   let pendingJunctionOptions = null;
+  let selectedTotalCount = 2;
+  let selectedHumanCount = 1;
 
   function getNS() {
     return window.TaiwanMonopoly || {};
+  }
+
+  function clearCpuHighlight() {
+    const active = document.querySelectorAll('.is-cpu-clicking');
+    for (let i = 0; i < active.length; i++) {
+      active[i].classList.remove('is-cpu-clicking');
+    }
+  }
+
+  function clearCpuTimers() {
+    if (cpuThinkTimer) {
+      clearTimeout(cpuThinkTimer);
+      cpuThinkTimer = null;
+    }
+    if (cpuClickTimer) {
+      clearTimeout(cpuClickTimer);
+      cpuClickTimer = null;
+    }
+    clearCpuHighlight();
+  }
+
+  function clearOrderTimers() {
+    if (orderRollTimer) {
+      clearTimeout(orderRollTimer);
+      orderRollTimer = null;
+    }
+    if (orderFlickerTimer) {
+      clearInterval(orderFlickerTimer);
+      orderFlickerTimer = null;
+    }
   }
 
   function clearTimers() {
@@ -31,6 +70,8 @@
       clearInterval(rollFlickerTimer);
       rollFlickerTimer = null;
     }
+    clearOrderTimers();
+    clearCpuTimers();
     rollingDie1 = null;
     rollingDie2 = null;
     isRolling = false;
@@ -44,6 +85,64 @@
   function addLog(message) {
     if (!state) return;
     state.log.push(message);
+  }
+
+  function isCpuActive() {
+    const player = getActivePlayer();
+    return Boolean(state && player && player.isCpu && state.phase !== 'GAME_OVER');
+  }
+
+  function scheduleCpuAction(buttonSelector, fallbackAction) {
+    clearCpuTimers();
+    if (!isCpuActive()) return;
+
+    const actingPlayerId = getActivePlayer().id;
+    cpuThinkTimer = setTimeout(() => {
+      cpuThinkTimer = null;
+      const cur = getActivePlayer();
+      if (!state || !cur || !cur.isCpu || cur.id !== actingPlayerId || state.phase === 'GAME_OVER') {
+        return;
+      }
+
+      const btn = buttonSelector ? document.querySelector(buttonSelector) : null;
+      if (!btn || btn.disabled) {
+        if (typeof fallbackAction === 'function') fallbackAction();
+        return;
+      }
+
+      btn.classList.add('is-cpu-clicking');
+      cpuClickTimer = setTimeout(() => {
+        cpuClickTimer = null;
+        btn.classList.remove('is-cpu-clicking');
+        const latest = getActivePlayer();
+        if (
+          !state ||
+          !latest ||
+          !latest.isCpu ||
+          latest.id !== actingPlayerId ||
+          state.phase === 'GAME_OVER'
+        ) {
+          return;
+        }
+        if (btn.isConnected && !btn.disabled) {
+          btn.click();
+        } else if (typeof fallbackAction === 'function') {
+          fallbackAction();
+        }
+      }, CPU_CLICK_HIGHLIGHT_MS);
+    }, CPU_THINK_MS);
+  }
+
+  function maybeScheduleCpuTurnStart() {
+    const { Engine } = getNS();
+    if (!isCpuActive() || state.phase !== 'READY' || !Engine) return;
+    const action = Engine.chooseCpuTurnStartAction(state);
+    scheduleCpuAction(`#turn-panel [data-action="${action}"]`);
+  }
+
+  function maybeScheduleCpuEndTurn() {
+    if (!isCpuActive() || state.phase !== 'ACTION') return;
+    scheduleCpuAction('#turn-panel [data-action="end-turn"]');
   }
 
   function getSidebarCallbacks() {
@@ -98,6 +197,7 @@
   function handleNodeClick(nodeId) {
     const { UI } = getNS();
     if (!state || !UI) return;
+    if (isCpuActive()) return;
     // Do not interrupt blocking decision modals
     if (UI.isModalOpen()) return;
     if (state.phase === 'WAITING_CHOICE' || state.phase === 'DEBT' || state.phase === 'GAME_OVER') {
@@ -110,6 +210,7 @@
     const { UI } = getNS();
     const player = getActivePlayer();
     if (!state || !UI || !player) return;
+    if (isCpuActive()) return;
     if (state.phase === 'DEBT') return;
     UI.showPropertyDrawer(state, player);
   }
@@ -121,23 +222,43 @@
     state = null;
     if (UI) {
       UI.closeModal();
+      UI.hideOrderModal();
       UI.showSetup();
     }
   }
 
-  function startGame() {
+  function startGame(orderedConfigs) {
     const { State, UI } = getNS();
     clearTimers();
     pendingJunctionOptions = null;
 
-    const configs = UI.readSetupConfigs();
+    const configs = Array.isArray(orderedConfigs) && orderedConfigs.length >= 2
+      ? orderedConfigs
+      : UI.readSetupConfigs();
     state = State.createGameState(configs);
+
+    const hasOrder = configs.every((c) => typeof c.orderRoll === 'number');
+    if (hasOrder) {
+      const summary = configs
+        .map((c, idx) => `${idx + 1}.${c.name}（${c.orderRoll}點）`)
+        .join('、');
+      addLog(`順序決定：${summary}。`);
+    }
     addLog(`遊戲開始！共 ${configs.length} 位玩家從起點出發。`);
 
     UI.closeModal();
     UI.showGameApp();
     renderAll();
-    UI.showToast(`輪到 ${getActivePlayer().name} 擲骰子！`);
+
+    const first = getActivePlayer();
+    if (first) {
+      UI.showToast(
+        first.isCpu
+          ? `輪到 ${first.name}（電腦）擲骰子！`
+          : `輪到 ${first.name} 擲骰子！`
+      );
+    }
+    maybeScheduleCpuTurnStart();
   }
 
   function formatRollLog(playerName, rolled) {
@@ -151,6 +272,7 @@
   }
 
   function startRollAnimation(rolled, onDone) {
+    const { UI } = getNS();
     rollingDie1 = Math.floor(Math.random() * 6) + 1;
     rollingDie2 = rolled.usedDouble ? Math.floor(Math.random() * 6) + 1 : null;
     isRolling = true;
@@ -160,8 +282,12 @@
       rollingDie1 = Math.floor(Math.random() * 6) + 1;
       rollingDie2 = rolled.usedDouble ? Math.floor(Math.random() * 6) + 1 : null;
       const faces = document.querySelectorAll('#turn-panel .die-face');
-      if (faces[0]) faces[0].textContent = String(rollingDie1);
-      if (faces[1] && rollingDie2 != null) faces[1].textContent = String(rollingDie2);
+      if (faces[0] && UI && typeof UI.updateDieFace === 'function') {
+        UI.updateDieFace(faces[0], rollingDie1, { rolling: true });
+      }
+      if (faces[1] && rollingDie2 != null && UI && typeof UI.updateDieFace === 'function') {
+        UI.updateDieFace(faces[1], rollingDie2, { rolling: true });
+      }
     }, FLICKER_MS);
 
     rollTimer = setTimeout(() => {
@@ -184,6 +310,7 @@
     const player = getActivePlayer();
     if (!player || player.inJail || player.islandStay) return;
 
+    clearCpuTimers();
     const rolled = Engine.rollDice(state, undefined, chosenValue);
     startRollAnimation(rolled, () => {
       addLog(formatRollLog(player.name, rolled));
@@ -195,6 +322,7 @@
   function handleUseChooseDice() {
     const { UI } = getNS();
     if (!state || isRolling || state.phase !== 'READY') return;
+    if (isCpuActive()) return;
     const player = getActivePlayer();
     if (
       !player ||
@@ -213,6 +341,7 @@
   function handleUseRoadblock() {
     const { Engine, BOARD, UI } = getNS();
     if (!state || isRolling) return;
+    if (isCpuActive()) return;
     if (state.phase !== 'READY' && state.phase !== 'ACTION') return;
     const player = getActivePlayer();
     if (!player || !player.items || player.items.roadblock <= 0) return;
@@ -234,6 +363,7 @@
     const player = getActivePlayer();
     if (!player || !player.islandStay) return;
 
+    clearCpuTimers();
     const islandId = player.islandStay;
     const islandNode = BOARD.NODES[islandId];
     const islandName = islandNode ? islandNode.name : islandId;
@@ -273,8 +403,18 @@
 
         state.phase = 'ACTION';
         renderAll();
+        maybeScheduleCpuEndTurn();
+      },
+      () => {
+        if (player.isCpu) {
+          scheduleCpuAction('#action-modal [data-action="confirm"]');
+        }
       }
     );
+
+    if (player.isCpu) {
+      scheduleCpuAction('#action-modal [data-action="spin"]');
+    }
   }
 
   function handlePayBail() {
@@ -284,6 +424,7 @@
     const player = getActivePlayer();
     if (!player || !player.inJail) return;
 
+    clearCpuTimers();
     const result = Engine.payBailAndRoll(state);
     if (!result.ok) {
       UI.showToast('現金不足，無法保釋！', 'loss');
@@ -307,10 +448,12 @@
     const player = getActivePlayer();
     if (!player || !player.inJail) return;
 
+    clearCpuTimers();
     Engine.skipTurnInJail(state);
     addLog(`${player.name} 在留置所休息一回合。`);
     UI.showToast(`${player.name} 留置休息一回合。`);
     renderAll();
+    maybeScheduleCpuEndTurn();
   }
 
   function runNextStep(chosenNodeId) {
@@ -393,10 +536,11 @@
   }
 
   function openJunctionIfPending() {
-    const { UI } = getNS();
+    const { Engine, UI } = getNS();
     if (!state || state.phase !== 'WAITING_CHOICE' || !pendingJunctionOptions) {
       return;
     }
+    const player = getActivePlayer();
     const anyAffordable = pendingJunctionOptions.some((o) => o.affordable);
     if (!anyAffordable) {
       state.stepsRemaining = 0;
@@ -404,12 +548,21 @@
       pendingJunctionOptions = null;
       addLog('所有路線現金不足，結束本回合移動。');
       renderAll();
+      maybeScheduleCpuEndTurn();
       return;
     }
-    UI.showJunctionModal(state, pendingJunctionOptions, (targetId) => {
+    const optionsSnapshot = pendingJunctionOptions;
+    UI.showJunctionModal(state, optionsSnapshot, (targetId) => {
       pendingJunctionOptions = null;
       runNextStep(targetId);
     });
+
+    if (player && player.isCpu && Engine) {
+      const targetId = Engine.chooseCpuEdge(state, optionsSnapshot);
+      if (targetId) {
+        scheduleCpuAction(`#action-modal [data-choice="${targetId}"]`);
+      }
+    }
   }
 
   function openDebtIfPending() {
@@ -453,6 +606,7 @@
             } else {
               state.phase = 'ACTION';
               renderAll();
+              maybeScheduleCpuEndTurn();
             }
             return;
           }
@@ -472,12 +626,26 @@
           const nextP = getActivePlayer();
           if (nextP) {
             addLog(`輪到 ${nextP.name}。`);
-            UI.showToast(`輪到 ${nextP.name} 擲骰子！`);
+            UI.showToast(
+              nextP.isCpu
+                ? `輪到 ${nextP.name}（電腦）擲骰子！`
+                : `輪到 ${nextP.name} 擲骰子！`
+            );
           }
           renderAll();
+          maybeScheduleCpuTurnStart();
         }
       }
     );
+
+    if (player.isCpu && Engine) {
+      const debtDecision = Engine.chooseCpuDebtAction(state);
+      if (debtDecision && debtDecision.action === 'sell' && debtDecision.nodeId) {
+        scheduleCpuAction(`#action-modal [data-sell="${debtDecision.nodeId}"]`);
+      } else {
+        scheduleCpuAction('#action-modal [data-action="bankrupt"]');
+      }
+    }
   }
 
   function resolveCurrentLanding() {
@@ -488,6 +656,7 @@
     if (!player) return;
 
     const landing = Engine.resolveLanding(state);
+    const cpuDecision = player.isCpu ? Engine.chooseCpuLandingDecision(state, landing) : null;
 
     if (landing.type === 'unowned_property') {
       const node = BOARD.NODES[landing.nodeId];
@@ -507,12 +676,17 @@
             }
           }
           renderAll();
+          maybeScheduleCpuEndTurn();
         },
         () => {
           addLog(`${player.name} 放棄購買 ${node.name}。`);
           renderAll();
+          maybeScheduleCpuEndTurn();
         }
       );
+      if (cpuDecision) {
+        scheduleCpuAction(`#action-modal [data-action="${cpuDecision}"]`);
+      }
       return;
     }
 
@@ -523,8 +697,12 @@
         UI.showInfoModal(
           `${node.name}（最高等級）`,
           `這裡已經是你建造的頂級地標（${BOARD.LEVEL_LABELS[prop.level]}），無須再升級！`,
-          '確認'
+          '確認',
+          () => maybeScheduleCpuEndTurn()
         );
+        if (cpuDecision) {
+          scheduleCpuAction(`#action-modal [data-action="${cpuDecision}"]`);
+        }
         return;
       }
       UI.showUpgradeModal(
@@ -544,12 +722,17 @@
             );
           }
           renderAll();
+          maybeScheduleCpuEndTurn();
         },
         () => {
           addLog(`${player.name} 維持 ${node.name} 目前等級。`);
           renderAll();
+          maybeScheduleCpuEndTurn();
         }
       );
+      if (cpuDecision) {
+        scheduleCpuAction(`#action-modal [data-action="${cpuDecision}"]`);
+      }
       return;
     }
 
@@ -566,8 +749,12 @@
         UI.showInfoModal(
           `過路費：${landing.name}`,
           `此地屬於 ${landing.ownerName}，已自動支付過路費 ${UI.formatMoney(landing.rent)}。`,
-          '確認'
+          '確認',
+          () => maybeScheduleCpuEndTurn()
         );
+        if (cpuDecision) {
+          scheduleCpuAction(`#action-modal [data-action="${cpuDecision}"]`);
+        }
       } else {
         addLog(
           `${player.name} 欠 ${landing.ownerName} 過路費 ${UI.formatMoney(landing.rent)}，需籌措現金。`
@@ -586,8 +773,12 @@
         UI.showInfoModal(
           landing.name,
           `已自動繳交稅金 ${UI.formatMoney(landing.amount)}。`,
-          '確認'
+          '確認',
+          () => maybeScheduleCpuEndTurn()
         );
+        if (cpuDecision) {
+          scheduleCpuAction(`#action-modal [data-action="${cpuDecision}"]`);
+        }
       } else {
         addLog(
           `${player.name} 欠${landing.name} ${UI.formatMoney(landing.amount)}，需籌措現金。`
@@ -625,10 +816,16 @@
         renderAll();
         if (card.effect && card.effect.type === 'move_to') {
           resolveCurrentLanding();
-        } else if (card.effect && card.effect.type === 'jail') {
-          UI.showToast(`${player.name} 被送往留置所！`, 'loss');
+        } else {
+          if (card.effect && card.effect.type === 'jail') {
+            UI.showToast(`${player.name} 被送往留置所！`, 'loss');
+          }
+          maybeScheduleCpuEndTurn();
         }
       });
+      if (cpuDecision) {
+        scheduleCpuAction(`#action-modal [data-action="${cpuDecision}"]`);
+      }
       return;
     }
 
@@ -646,12 +843,17 @@
             UI.showToast(`已抵達${destName}！下回合轉動轉盤`);
           }
           renderAll();
+          maybeScheduleCpuEndTurn();
         },
         () => {
           addLog(`${player.name} 留在${landing.name}，未搭船。`);
           renderAll();
+          maybeScheduleCpuEndTurn();
         }
       );
+      if (cpuDecision) {
+        scheduleCpuAction(`#action-modal [data-action="${cpuDecision}"]`);
+      }
       return;
     }
 
@@ -672,12 +874,17 @@
             UI.showToast(`✈️ 已飛抵${destName}！`);
           }
           renderAll();
+          maybeScheduleCpuEndTurn();
         },
         () => {
           addLog(`${player.name} 留在${landing.name}。`);
           renderAll();
+          maybeScheduleCpuEndTurn();
         }
       );
+      if (cpuDecision) {
+        scheduleCpuAction(`#action-modal [data-action="${cpuDecision}"]`);
+      }
       return;
     }
 
@@ -686,12 +893,14 @@
       addLog(`${player.name} 抵達${landing.name}，下回合停留並轉動幸運轉盤！`);
       UI.showToast(`已抵達${landing.name}！下回合轉動轉盤`);
       renderAll();
+      maybeScheduleCpuEndTurn();
       return;
     }
 
     if (landing.type === 'rest') {
       UI.showToast(`在${landing.name}悠閒休息！`);
       renderAll();
+      maybeScheduleCpuEndTurn();
       return;
     }
 
@@ -700,17 +909,20 @@
         UI.showToast('只是探監參觀，平安無事。');
       }
       renderAll();
+      maybeScheduleCpuEndTurn();
       return;
     }
 
     // start or fallback
     renderAll();
+    maybeScheduleCpuEndTurn();
   }
 
   function handleEndTurn() {
     const { Engine, BOARD, UI } = getNS();
     if (!state || isRolling || state.phase !== 'ACTION') return;
 
+    clearCpuTimers();
     Engine.nextTurn(state);
     const nextPlayer = getActivePlayer();
     if (nextPlayer) {
@@ -721,33 +933,106 @@
           : nextPlayer.islandStay;
         UI.showToast(`輪到 ${nextPlayer.name} 轉動${islandName}轉盤！`);
       } else {
-        UI.showToast(`輪到 ${nextPlayer.name} 擲骰子！`);
+        UI.showToast(
+          nextPlayer.isCpu
+            ? `輪到 ${nextPlayer.name}（電腦）擲骰子！`
+            : `輪到 ${nextPlayer.name} 擲骰子！`
+        );
       }
     }
     renderAll();
+    maybeScheduleCpuTurnStart();
+  }
+
+  function openTurnOrderScreen() {
+    const { Engine, UI } = getNS();
+    if (!Engine || !UI) return;
+
+    clearOrderTimers();
+    const humanConfigs = UI.readSetupConfigs();
+    const participants = UI.buildSetupParticipants(selectedTotalCount, humanConfigs);
+    let orderResult = null;
+
+    UI.showOrderModal(participants, {
+      onBack: () => {
+        clearOrderTimers();
+        orderResult = null;
+        UI.showSetup();
+      },
+      onRollStart: () => {
+        clearOrderTimers();
+        orderResult = Engine.rollTurnOrder(participants);
+
+        const diceEls = document.querySelectorAll('#order-modal .order-contender .die-face');
+        for (let i = 0; i < diceEls.length; i++) {
+          UI.updateDieFace(diceEls[i], Math.floor(Math.random() * 6) + 1, { rolling: true });
+        }
+
+        orderFlickerTimer = setInterval(() => {
+          const curDice = document.querySelectorAll('#order-modal .order-contender .die-face');
+          for (let i = 0; i < curDice.length; i++) {
+            UI.updateDieFace(curDice[i], Math.floor(Math.random() * 6) + 1, { rolling: true });
+          }
+        }, FLICKER_MS);
+
+        orderRollTimer = setTimeout(() => {
+          clearOrderTimers();
+          UI.revealOrderResults(orderResult);
+        }, ORDER_ROLL_ANIM_MS);
+      },
+      onConfirmStart: () => {
+        clearOrderTimers();
+        if (!orderResult) return;
+        startGame(orderResult.orderedConfigs);
+      },
+    });
   }
 
   function bindSetupEvents() {
     const { UI } = getNS();
-    const countBtns = document.querySelectorAll('.count-btn');
-    for (let i = 0; i < countBtns.length; i++) {
-      countBtns[i].addEventListener('click', () => {
-        const count = parseInt(countBtns[i].getAttribute('data-count'), 10);
-        for (let j = 0; j < countBtns.length; j++) {
-          const isActive = countBtns[j] === countBtns[i];
-          countBtns[j].classList.toggle('active', isActive);
-          countBtns[j].setAttribute('aria-pressed', isActive ? 'true' : 'false');
-        }
-        UI.renderSetupRows(count);
+    const totalGroup = document.getElementById('total-count-group');
+    const humanGroup = document.getElementById('human-count-group');
+
+    const syncTotalButtons = () => {
+      if (!totalGroup) return;
+      const btns = totalGroup.querySelectorAll('[data-total-count]');
+      for (let i = 0; i < btns.length; i++) {
+        const val = parseInt(btns[i].getAttribute('data-total-count'), 10);
+        const isActive = val === selectedTotalCount;
+        btns[i].classList.toggle('active', isActive);
+        btns[i].setAttribute('aria-pressed', isActive ? 'true' : 'false');
+      }
+    };
+
+    if (totalGroup) {
+      totalGroup.addEventListener('click', (evt) => {
+        const btn = evt.target.closest('[data-total-count]');
+        if (!btn) return;
+        selectedTotalCount = parseInt(btn.getAttribute('data-total-count'), 10);
+        syncTotalButtons();
+        selectedHumanCount = UI.renderHumanCountButtons(selectedTotalCount, selectedHumanCount);
+        UI.renderSetupRows(selectedHumanCount);
+      });
+    }
+
+    if (humanGroup) {
+      humanGroup.addEventListener('click', (evt) => {
+        const btn = evt.target.closest('[data-human-count]');
+        if (!btn) return;
+        const picked = parseInt(btn.getAttribute('data-human-count'), 10);
+        selectedHumanCount = UI.renderHumanCountButtons(selectedTotalCount, picked);
+        UI.renderSetupRows(selectedHumanCount);
       });
     }
 
     const startBtn = document.getElementById('start-game-btn');
     if (startBtn) {
-      startBtn.addEventListener('click', startGame);
+      startBtn.addEventListener('click', openTurnOrderScreen);
     }
 
-    UI.renderSetupRows(2);
+    syncTotalButtons();
+    selectedHumanCount = UI.renderHumanCountButtons(selectedTotalCount, selectedHumanCount);
+    UI.renderSetupRows(selectedHumanCount);
   }
 
   document.addEventListener('DOMContentLoaded', () => {
