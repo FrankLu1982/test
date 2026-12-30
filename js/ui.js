@@ -1209,7 +1209,7 @@
         !flags.isBusy &&
         items.chooseDice > 0;
       const canUseRoadblock =
-        (state.phase === 'READY' || state.phase === 'ACTION') &&
+        state.phase === 'READY' &&
         !flags.isBusy &&
         items.roadblock > 0;
 
@@ -1275,12 +1275,6 @@
             處理待清償債務
           </button>
         `;
-      } else if (state.phase === 'ACTION') {
-        primaryActionHtml = `
-          <button type="button" class="btn btn-primary btn-lg" data-action="end-turn">
-            結束回合 ▸
-          </button>
-        `;
       } else if (state.phase === 'GAME_OVER') {
         primaryActionHtml = `
           <button type="button" class="btn btn-primary btn-lg" data-action="restart">
@@ -1332,7 +1326,6 @@
           ${primaryActionHtml}
           <div class="turn-actions-row">
             <button type="button" class="btn btn-secondary" data-action="view-properties">我的土地清單</button>
-            <button type="button" class="btn btn-secondary" data-action="restart">重新開始</button>
           </div>
         </div>
       `;
@@ -1350,7 +1343,6 @@
       bind('[data-action="use-roadblock"]', cb.onUseRoadblock);
       bind('[data-action="pay-bail"]', cb.onPayBail);
       bind('[data-action="skip-jail"]', cb.onSkipJail);
-      bind('[data-action="end-turn"]', cb.onEndTurn);
       bind('[data-action="open-choice"]', cb.onOpenChoice);
       bind('[data-action="open-debt"]', cb.onOpenDebt);
       bind('[data-action="view-properties"]', cb.onViewProperties);
@@ -1425,6 +1417,7 @@
   function openModal(titleId, innerHtml, options) {
     const modal = document.getElementById('action-modal');
     const app = document.getElementById('game-app');
+    const setupModal = document.getElementById('setup-modal');
     if (!modal) return;
     if (modalDismissCleanup) {
       modalDismissCleanup();
@@ -1442,6 +1435,9 @@
     modal.classList.toggle('is-cpu-acting', cpuLocked);
     syncCpuTabLock(modal, cpuLocked);
     if (app) app.setAttribute('inert', '');
+    if (setupModal && !setupModal.classList.contains('hidden')) {
+      setupModal.setAttribute('inert', '');
+    }
 
     if (options && options.dismissible) {
       const handleKeyDown = (e) => {
@@ -1475,6 +1471,7 @@
   function closeModal() {
     const modal = document.getElementById('action-modal');
     const app = document.getElementById('game-app');
+    const setupModal = document.getElementById('setup-modal');
     if (modalDismissCleanup) {
       modalDismissCleanup();
       modalDismissCleanup = null;
@@ -1490,6 +1487,7 @@
     modal.removeAttribute('aria-labelledby');
     modal.innerHTML = '';
     if (app) app.removeAttribute('inert');
+    if (setupModal) setupModal.removeAttribute('inert');
   }
 
   function isModalOpen() {
@@ -2233,6 +2231,137 @@
     });
   }
 
+  function syncTopUtilityBar(flags) {
+    const f = flags || {};
+    const saveBtn = document.getElementById('top-save-btn');
+    const loadBtn = document.getElementById('top-load-btn');
+    if (saveBtn) saveBtn.disabled = !f.canSave;
+    if (loadBtn) loadBtn.disabled = !f.canLoad;
+  }
+
+  function showSaveSlotsModal(slots, options) {
+    const { State } = getDeps();
+    const slotCount = (State && State.SAVE_SLOT_COUNT) || 5;
+    const opts = options || {};
+    const mode = opts.mode === 'overwrite' ? 'overwrite' : 'load';
+    const isOverwrite = mode === 'overwrite';
+    const titleId = 'modal-title-save-slots';
+    const titleText = isOverwrite ? '選擇要覆蓋的存檔格' : '讀取／管理存檔進度';
+    const subtitleText = isOverwrite
+      ? '5 個存檔格已滿，請點選要清掉並改存目前進度的格子，或先按「清除」清空舊檔。'
+      : '共 5 個存檔格，點選任一有進度的格子即可讀取，或按右側「清除」清空該格。';
+    const closeText = isOverwrite ? '取消' : '關閉';
+
+    const normalized = Array.isArray(slots) ? slots : [];
+    const cardsHtml = [];
+
+    for (let i = 0; i < slotCount; i++) {
+      const record = normalized[i] || null;
+      const slotNum = i + 1;
+      if (record && record.summary) {
+        const timeText = record.savedAtText || '';
+        const headline = record.summary.headline || '';
+        const playersLine = record.summary.playersLine || '';
+        const actionAttr = isOverwrite
+          ? `data-overwrite-slot="${i}"`
+          : `data-load-slot="${i}"`;
+        const mainAria = isOverwrite
+          ? `覆蓋 第 ${slotNum} 格 ${timeText} ${headline} ${playersLine}`
+          : `讀取 第 ${slotNum} 格 ${timeText} ${headline} ${playersLine}`;
+
+        cardsHtml.push(`
+          <div class="save-slot-card${isOverwrite ? ' is-overwrite' : ''}" data-slot-index="${i}">
+            <button type="button" class="save-slot-main" ${actionAttr} aria-label="${escapeHtml(mainAria)}">
+              <div class="save-slot-header">
+                <span class="save-slot-badge">第 ${slotNum} 格</span>
+                <span class="save-slot-time">🕒 ${escapeHtml(timeText)}</span>
+              </div>
+              <div class="save-slot-headline">${escapeHtml(headline)}</div>
+              <div class="save-slot-players">${escapeHtml(playersLine)}</div>
+            </button>
+            <button type="button" class="btn btn-secondary save-slot-clear-btn" data-clear-slot="${i}" aria-label="清除第 ${slotNum} 格存檔">清除</button>
+          </div>
+        `);
+      } else if (isOverwrite) {
+        cardsHtml.push(`
+          <div class="save-slot-card is-empty is-overwrite" data-slot-index="${i}">
+            <button type="button" class="save-slot-main" data-overwrite-slot="${i}" aria-label="第 ${slotNum} 格：空位，可直接存入目前進度">
+              <div class="save-slot-header">
+                <span class="save-slot-badge">第 ${slotNum} 格</span>
+                <span class="save-slot-time">空位</span>
+              </div>
+              <div class="save-slot-empty-text">（空位 — 點擊可直接存入此格）</div>
+            </button>
+          </div>
+        `);
+      } else {
+        cardsHtml.push(`
+          <div class="save-slot-card is-empty" data-slot-index="${i}">
+            <div class="save-slot-empty">
+              <span class="save-slot-badge">第 ${slotNum} 格</span>
+              <span class="save-slot-empty-text">（空位 — 尚未存檔）</span>
+            </div>
+          </div>
+        `);
+      }
+    }
+
+    openModal(
+      titleId,
+      `
+        <h2 id="${titleId}" class="modal-title">${escapeHtml(titleText)}</h2>
+        <p class="modal-desc">${escapeHtml(subtitleText)}</p>
+        <div class="save-slots-list">
+          ${cardsHtml.join('')}
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" data-action="close-saves">${escapeHtml(closeText)}</button>
+        </div>
+      `,
+      { dismissible: true, onDismiss: opts.onCancel }
+    );
+
+    const modal = document.getElementById('action-modal');
+    if (!modal) return;
+
+    const loadBtns = modal.querySelectorAll('[data-load-slot]');
+    for (let i = 0; i < loadBtns.length; i++) {
+      loadBtns[i].addEventListener('click', () => {
+        const idx = parseInt(loadBtns[i].getAttribute('data-load-slot'), 10);
+        if (typeof opts.onLoadSlot === 'function') opts.onLoadSlot(idx);
+      });
+    }
+
+    const overwriteBtns = modal.querySelectorAll('[data-overwrite-slot]');
+    for (let i = 0; i < overwriteBtns.length; i++) {
+      overwriteBtns[i].addEventListener('click', () => {
+        const idx = parseInt(overwriteBtns[i].getAttribute('data-overwrite-slot'), 10);
+        if (typeof opts.onOverwriteSlot === 'function') opts.onOverwriteSlot(idx);
+      });
+    }
+
+    const clearBtns = modal.querySelectorAll('[data-clear-slot]');
+    for (let i = 0; i < clearBtns.length; i++) {
+      clearBtns[i].addEventListener('click', () => {
+        const idx = parseInt(clearBtns[i].getAttribute('data-clear-slot'), 10);
+        if (typeof opts.onClearSlot === 'function') {
+          const updated = opts.onClearSlot(idx);
+          if (Array.isArray(updated)) {
+            showSaveSlotsModal(updated, opts);
+          }
+        }
+      });
+    }
+
+    const closeBtn = modal.querySelector('[data-action="close-saves"]');
+    if (closeBtn) {
+      closeBtn.addEventListener('click', () => {
+        closeModal();
+        if (typeof opts.onCancel === 'function') opts.onCancel();
+      });
+    }
+  }
+
   const UI = {
     CHARACTERS,
     getCharacter,
@@ -2253,9 +2382,11 @@
     showGameApp,
     renderMap,
     renderSidebar,
+    syncTopUtilityBar,
     openModal,
     closeModal,
     isModalOpen,
+    showSaveSlotsModal,
     showJunctionModal,
     showPortModal,
     showAirportModal,
