@@ -108,7 +108,7 @@ body {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px 18px;
+  gap: 10px 14px;
   padding: 8px 14px;
   margin-bottom: 6px;
   border-radius: var(--radius-md);
@@ -117,6 +117,53 @@ body {
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   color: var(--text-inverse);
+}
+
+.top-utility-bar {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.top-util-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 5px 11px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.36);
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  font-family: var(--font-sans);
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease, opacity 0.15s ease;
+}
+
+.top-util-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.26);
+  border-color: rgba(255, 255, 255, 0.65);
+  transform: translateY(-1px);
+}
+
+.top-util-btn-restart:hover:not(:disabled) {
+  background: rgba(220, 38, 38, 0.72);
+  border-color: rgba(254, 202, 202, 0.85);
+}
+
+.top-util-btn:focus-visible {
+  outline: 3px solid #ffd166;
+  outline-offset: 2px;
+}
+
+.top-util-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+  transform: none;
 }
 
 .map-brand {
@@ -542,7 +589,7 @@ body {
 
 .turn-actions-row {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr;
   gap: 8px;
 }
 
@@ -999,6 +1046,9 @@ body {
 
 .setup-footer {
   margin-top: 20px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
 }
 
 .setup-footer .btn {
@@ -1611,5 +1661,142 @@ body {
     padding: 2px 4px;
     line-height: 1.25;
   }
+
+  .top-utility-bar {
+    width: 100%;
+  }
+
+  .top-util-btn {
+    min-height: 36px;
+    flex: 1 1 auto;
+    font-size: 0.78rem;
+    padding: 6px 8px;
+  }
+
+  .setup-footer {
+    grid-template-columns: 1fr;
+  }
+
+  .save-slot-card {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .save-slot-clear-btn {
+    align-self: flex-end;
+  }
 }
+
+/* ==========================================================================
+   五格存讀檔視窗樣式
+   ========================================================================== */
+
+.save-slots-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.save-slot-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid rgba(13, 92, 118, 0.18);
+  background: #f4fafc;
+}
+
+.save-slot-card.is-empty {
+  background: rgba(241, 245, 249, 0.72);
+  border-style: dashed;
+}
+
+.save-slot-main {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  padding: 6px 8px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font-family: var(--font-sans);
+  color: var(--text-main);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: background-color 0.15s ease;
+}
+
+.save-slot-main:hover {
+  background: rgba(13, 124, 146, 0.1);
+}
+
+.save-slot-main:focus-visible {
+  outline: 3px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
+.save-slot-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.save-slot-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 800;
+  background: var(--accent-primary);
+  color: #ffffff;
+}
+
+.save-slot-card.is-empty .save-slot-badge {
+  background: #94a3b8;
+}
+
+.save-slot-time {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.save-slot-headline {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: var(--ocean-deep);
+}
+
+.save-slot-players {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.save-slot-empty {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+}
+
+.save-slot-empty-text {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.save-slot-clear-btn {
+  flex-shrink: 0;
+  padding: 7px 12px;
+  font-size: 0.82rem;
+}
+
 

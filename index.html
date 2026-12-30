@@ -40,6 +40,7 @@
       </div>
 
       <div class="setup-footer">
+        <button type="button" id="setup-load-btn" class="btn btn-secondary btn-lg" data-action="setup-load-game">📂 讀取存檔</button>
         <button type="button" id="start-game-btn" class="btn btn-primary btn-lg">下一步：擲骰決定順序 ▸</button>
       </div>
     </div>
@@ -52,6 +53,11 @@
   <div id="game-app" class="game-app hidden" aria-hidden="true">
     <main class="map-stage" aria-label="台灣地圖遊戲區">
       <header class="map-header">
+        <div class="top-utility-bar" role="toolbar" aria-label="遊戲存讀檔與系統操作">
+          <button type="button" id="top-save-btn" class="top-util-btn" data-action="save-game">💾 存檔</button>
+          <button type="button" id="top-load-btn" class="top-util-btn" data-action="load-game">📂 讀檔</button>
+          <button type="button" id="top-restart-btn" class="top-util-btn top-util-btn-restart" data-action="restart">🔄 重新開始</button>
+        </div>
         <div class="map-brand">
           <span class="map-brand-title">台灣環島大富翁</span>
           <span class="map-brand-sub">19 縣市 • 環島與離島航線</span>

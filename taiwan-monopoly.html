@@ -115,7 +115,7 @@ body {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px 18px;
+  gap: 10px 14px;
   padding: 8px 14px;
   margin-bottom: 6px;
   border-radius: var(--radius-md);
@@ -124,6 +124,53 @@ body {
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   color: var(--text-inverse);
+}
+
+.top-utility-bar {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.top-util-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 5px 11px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.36);
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  font-family: var(--font-sans);
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease, opacity 0.15s ease;
+}
+
+.top-util-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.26);
+  border-color: rgba(255, 255, 255, 0.65);
+  transform: translateY(-1px);
+}
+
+.top-util-btn-restart:hover:not(:disabled) {
+  background: rgba(220, 38, 38, 0.72);
+  border-color: rgba(254, 202, 202, 0.85);
+}
+
+.top-util-btn:focus-visible {
+  outline: 3px solid #ffd166;
+  outline-offset: 2px;
+}
+
+.top-util-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+  transform: none;
 }
 
 .map-brand {
@@ -549,7 +596,7 @@ body {
 
 .turn-actions-row {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr;
   gap: 8px;
 }
 
@@ -1006,6 +1053,9 @@ body {
 
 .setup-footer {
   margin-top: 20px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
 }
 
 .setup-footer .btn {
@@ -1618,7 +1668,146 @@ body {
     padding: 2px 4px;
     line-height: 1.25;
   }
+
+  .top-utility-bar {
+    width: 100%;
+  }
+
+  .top-util-btn {
+    min-height: 36px;
+    flex: 1 1 auto;
+    font-size: 0.78rem;
+    padding: 6px 8px;
+  }
+
+  .setup-footer {
+    grid-template-columns: 1fr;
+  }
+
+  .save-slot-card {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .save-slot-clear-btn {
+    align-self: flex-end;
+  }
 }
+
+/* ==========================================================================
+   五格存讀檔視窗樣式
+   ========================================================================== */
+
+.save-slots-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.save-slot-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid rgba(13, 92, 118, 0.18);
+  background: #f4fafc;
+}
+
+.save-slot-card.is-empty {
+  background: rgba(241, 245, 249, 0.72);
+  border-style: dashed;
+}
+
+.save-slot-main {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  padding: 6px 8px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font-family: var(--font-sans);
+  color: var(--text-main);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: background-color 0.15s ease;
+}
+
+.save-slot-main:hover {
+  background: rgba(13, 124, 146, 0.1);
+}
+
+.save-slot-main:focus-visible {
+  outline: 3px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
+.save-slot-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.save-slot-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 800;
+  background: var(--accent-primary);
+  color: #ffffff;
+}
+
+.save-slot-card.is-empty .save-slot-badge {
+  background: #94a3b8;
+}
+
+.save-slot-time {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.save-slot-headline {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: var(--ocean-deep);
+}
+
+.save-slot-players {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.save-slot-empty {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+}
+
+.save-slot-empty-text {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.save-slot-clear-btn {
+  flex-shrink: 0;
+  padding: 7px 12px;
+  font-size: 0.82rem;
+}
+
+
+
   </style>
 </head>
 <body>
@@ -1655,6 +1844,7 @@ body {
       </div>
 
       <div class="setup-footer">
+        <button type="button" id="setup-load-btn" class="btn btn-secondary btn-lg" data-action="setup-load-game">📂 讀取存檔</button>
         <button type="button" id="start-game-btn" class="btn btn-primary btn-lg">下一步：擲骰決定順序 ▸</button>
       </div>
     </div>
@@ -1667,6 +1857,11 @@ body {
   <div id="game-app" class="game-app hidden" aria-hidden="true">
     <main class="map-stage" aria-label="台灣地圖遊戲區">
       <header class="map-header">
+        <div class="top-utility-bar" role="toolbar" aria-label="遊戲存讀檔與系統操作">
+          <button type="button" id="top-save-btn" class="top-util-btn" data-action="save-game">💾 存檔</button>
+          <button type="button" id="top-load-btn" class="top-util-btn" data-action="load-game">📂 讀檔</button>
+          <button type="button" id="top-restart-btn" class="top-util-btn top-util-btn-restart" data-action="restart">🔄 重新開始</button>
+        </div>
         <div class="map-brand">
           <span class="map-brand-title">台灣環島大富翁</span>
           <span class="map-brand-sub">19 縣市 • 環島與離島航線</span>
@@ -2011,6 +2206,7 @@ body {
     module.exports = TAIWAN_PATHS;
   }
 })(typeof window !== "undefined" ? window : globalThis);
+
   </script>
   <script>
 (function (global) {
@@ -2483,6 +2679,7 @@ body {
     module.exports = BOARD;
   }
 })(typeof window !== 'undefined' ? window : globalThis);
+
   </script>
   <script>
 (function (global) {
@@ -2717,6 +2914,7 @@ body {
     module.exports = CARDS;
   }
 })(typeof window !== 'undefined' ? window : globalThis);
+
   </script>
   <script>
 (function (global) {
@@ -2927,9 +3125,366 @@ body {
     }));
   }
 
+  const SAVE_STORAGE_KEY = 'taiwan_monopoly_saves_v1';
+  const SAVE_SLOT_COUNT = 5;
+  const MAX_SAVED_LOG_ENTRIES = 60;
+  let memorySaveSlots = new Array(SAVE_SLOT_COUNT).fill(null);
+  const unwritableStorages = typeof WeakSet === 'function' ? new WeakSet() : null;
+
+  function pad2(n) {
+    return String(n).padStart(2, '0');
+  }
+
+  function formatSaveTimestamp(dateOrMs) {
+    const d = dateOrMs instanceof Date ? dateOrMs : new Date(dateOrMs || Date.now());
+    if (Number.isNaN(d.getTime())) {
+      return formatSaveTimestamp(new Date());
+    }
+    return `${d.getFullYear()}/${pad2(d.getMonth() + 1)}/${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+  }
+
+  function isValidGameStateShape(state) {
+    if (
+      !state ||
+      typeof state !== 'object' ||
+      !Array.isArray(state.players) ||
+      state.players.length < 2 ||
+      state.players.length > 4
+    ) {
+      return false;
+    }
+    for (let i = 0; i < state.players.length; i++) {
+      const p = state.players[i];
+      if (
+        !p ||
+        typeof p !== 'object' ||
+        typeof p.id !== 'string' ||
+        typeof p.name !== 'string' ||
+        typeof p.nodeId !== 'string' ||
+        typeof p.cash !== 'number' ||
+        !Number.isFinite(p.cash)
+      ) {
+        return false;
+      }
+    }
+    if (
+      typeof state.activePlayerIndex !== 'number' ||
+      !Number.isInteger(state.activePlayerIndex) ||
+      state.activePlayerIndex < 0 ||
+      state.activePlayerIndex >= state.players.length
+    ) {
+      return false;
+    }
+    if (!state.properties || typeof state.properties !== 'object' || Array.isArray(state.properties)) {
+      return false;
+    }
+    if (
+      !state.decks ||
+      typeof state.decks !== 'object' ||
+      !state.decks.chance ||
+      !Array.isArray(state.decks.chance.draw) ||
+      !Array.isArray(state.decks.chance.discard) ||
+      !state.decks.fate ||
+      !Array.isArray(state.decks.fate.draw) ||
+      !Array.isArray(state.decks.fate.discard)
+    ) {
+      return false;
+    }
+    return true;
+  }
+
+  function cloneGameState(state) {
+    if (!isValidGameStateShape(state)) {
+      throw new Error('Invalid game state: players, activePlayerIndex, properties, or decks invalid');
+    }
+
+    const cloned = JSON.parse(JSON.stringify(state));
+    cloned.config = Object.assign({}, CONFIG, cloned.config || {});
+
+    if (cloned.phase === 'ACTION') {
+      cloned.phase = 'READY';
+    }
+
+    if (!cloned.properties || typeof cloned.properties !== 'object') {
+      cloned.properties = {};
+    }
+    const nodeIds = Object.keys(BOARD.NODES);
+    for (let i = 0; i < nodeIds.length; i++) {
+      const node = BOARD.NODES[nodeIds[i]];
+      if (node && node.type === 'property' && !cloned.properties[node.id]) {
+        cloned.properties[node.id] = { ownerId: null, level: 0 };
+      }
+    }
+
+    if (!cloned.roadblocks || typeof cloned.roadblocks !== 'object') {
+      cloned.roadblocks = {};
+    }
+
+    if (Array.isArray(cloned.log)) {
+      if (cloned.log.length > MAX_SAVED_LOG_ENTRIES) {
+        cloned.log = cloned.log.slice(-MAX_SAVED_LOG_ENTRIES);
+      }
+    } else {
+      cloned.log = [];
+    }
+
+    return cloned;
+  }
+
+  function buildSaveSummary(state) {
+    const turnNumber = typeof state.turnNumber === 'number' ? state.turnNumber : 1;
+    const activePlayer =
+      Array.isArray(state.players) && state.players[state.activePlayerIndex]
+        ? state.players[state.activePlayerIndex]
+        : state.players && state.players[0];
+    const activePlayerName = activePlayer ? activePlayer.name : '未知玩家';
+    const activeNode = activePlayer && BOARD.NODES[activePlayer.nodeId];
+    const activeLocationName = activeNode ? activeNode.name : '未知地點';
+    const headline = `第 ${turnNumber} 回合 • 輪到：${activePlayerName}（${activeLocationName}）`;
+
+    const propIds = Object.keys(state.properties || {});
+    const players = (state.players || []).map((p) => {
+      let ownedCount = 0;
+      for (let i = 0; i < propIds.length; i++) {
+        const prop = state.properties[propIds[i]];
+        if (prop && prop.ownerId === p.id) {
+          ownedCount += 1;
+        }
+      }
+      const netWorth = calcPlayerNetWorth(state, p.id);
+      return {
+        id: p.id,
+        name: p.name,
+        color: p.color,
+        token: p.token,
+        isCpu: Boolean(p.isCpu),
+        bankrupt: Boolean(p.bankrupt),
+        cash: p.cash,
+        ownedCount,
+        netWorth,
+      };
+    });
+
+    const playersLine = players
+      .map((p) =>
+        p.bankrupt
+          ? `${p.name}（已破產）`
+          : `${p.name} $${Number(p.netWorth || 0).toLocaleString('en-US')}(${p.ownedCount}地)`
+      )
+      .join(' • ');
+
+    return {
+      turnNumber,
+      activePlayerName,
+      activeLocationName,
+      headline,
+      playersLine,
+      players,
+    };
+  }
+
+  function resolveStorage(storage) {
+    if (storage && typeof storage.getItem === 'function' && typeof storage.setItem === 'function') {
+      return storage;
+    }
+    if (hasWindow) {
+      try {
+        if (
+          window.localStorage &&
+          typeof window.localStorage.getItem === 'function' &&
+          typeof window.localStorage.setItem === 'function'
+        ) {
+          return window.localStorage;
+        }
+      } catch (_err) {
+        return null;
+      }
+    }
+    return null;
+  }
+
+  function isValidSlotRecord(entry) {
+    return Boolean(
+      entry &&
+        typeof entry === 'object' &&
+        typeof entry.slotIndex === 'number' &&
+        typeof entry.savedAt === 'number' &&
+        typeof entry.savedAtText === 'string' &&
+        entry.summary &&
+        typeof entry.summary === 'object' &&
+        isValidGameStateShape(entry.state)
+    );
+  }
+
+  function normalizeSlotsArray(raw) {
+    const slots = new Array(SAVE_SLOT_COUNT).fill(null);
+    if (!Array.isArray(raw)) return slots;
+    for (let i = 0; i < SAVE_SLOT_COUNT; i++) {
+      const entry = raw[i];
+      if (isValidSlotRecord(entry)) {
+        slots[i] = JSON.parse(JSON.stringify(entry));
+        slots[i].slotIndex = i;
+      }
+    }
+    return slots;
+  }
+
+  function readRawSlots(storage) {
+    const target = resolveStorage(storage);
+    if (!target || (unwritableStorages && unwritableStorages.has(target))) {
+      return normalizeSlotsArray(memorySaveSlots);
+    }
+    let raw;
+    try {
+      raw = target.getItem(SAVE_STORAGE_KEY);
+    } catch (_err) {
+      return normalizeSlotsArray(memorySaveSlots);
+    }
+    if (!raw) {
+      return new Array(SAVE_SLOT_COUNT).fill(null);
+    }
+    try {
+      const parsed = JSON.parse(raw);
+      return normalizeSlotsArray(parsed);
+    } catch (_err) {
+      return new Array(SAVE_SLOT_COUNT).fill(null);
+    }
+  }
+
+  function writeRawSlots(slots, storage) {
+    const normalized = normalizeSlotsArray(slots);
+    const target = resolveStorage(storage);
+    if (target && !(unwritableStorages && unwritableStorages.has(target))) {
+      try {
+        target.setItem(SAVE_STORAGE_KEY, JSON.stringify(normalized));
+        return normalized;
+      } catch (_err) {
+        if (unwritableStorages) unwritableStorages.add(target);
+      }
+    }
+    memorySaveSlots = normalized.map((entry) =>
+      entry ? JSON.parse(JSON.stringify(entry)) : null
+    );
+    return normalized;
+  }
+
+  function listSaveSlots(storage) {
+    return readRawSlots(storage);
+  }
+
+  function findFirstEmptySlot(slots) {
+    if (!Array.isArray(slots)) return 0;
+    for (let i = 0; i < SAVE_SLOT_COUNT; i++) {
+      if (!slots[i]) return i;
+    }
+    return -1;
+  }
+
+  function saveToSlot(state, options) {
+    const opts = options || {};
+    const slots = readRawSlots(opts.storage);
+
+    let normalizedState;
+    try {
+      normalizedState = cloneGameState(state);
+    } catch (_err) {
+      return { ok: false, reason: 'INVALID_STATE', slots };
+    }
+
+    let targetIndex;
+    if (opts.slotIndex !== undefined && opts.slotIndex !== null) {
+      if (
+        typeof opts.slotIndex !== 'number' ||
+        !Number.isInteger(opts.slotIndex) ||
+        opts.slotIndex < 0 ||
+        opts.slotIndex >= SAVE_SLOT_COUNT
+      ) {
+        return { ok: false, reason: 'INVALID_SLOT', slots };
+      }
+      targetIndex = opts.slotIndex;
+    } else {
+      targetIndex = findFirstEmptySlot(slots);
+      if (targetIndex === -1) {
+        return { ok: false, reason: 'FULL', slots };
+      }
+    }
+
+    const nowDate = opts.now instanceof Date ? opts.now : new Date(opts.now || Date.now());
+    const savedAt = nowDate.getTime();
+    const record = {
+      slotIndex: targetIndex,
+      savedAt,
+      savedAtText: formatSaveTimestamp(nowDate),
+      summary: buildSaveSummary(normalizedState),
+      state: normalizedState,
+    };
+
+    const nextSlots = slots.slice();
+    nextSlots[targetIndex] = record;
+    const persisted = writeRawSlots(nextSlots, opts.storage);
+    return {
+      ok: true,
+      slotIndex: targetIndex,
+      record: persisted[targetIndex],
+      slots: persisted,
+    };
+  }
+
+  function loadFromSlot(slotIndex, storage) {
+    if (
+      typeof slotIndex !== 'number' ||
+      !Number.isInteger(slotIndex) ||
+      slotIndex < 0 ||
+      slotIndex >= SAVE_SLOT_COUNT
+    ) {
+      return { ok: false, reason: 'INVALID_SLOT' };
+    }
+    const slots = readRawSlots(storage);
+    const record = slots[slotIndex];
+    if (!record) {
+      return { ok: false, reason: 'EMPTY' };
+    }
+    return {
+      ok: true,
+      slotIndex,
+      record,
+      state: cloneGameState(record.state),
+    };
+  }
+
+  function clearSaveSlot(slotIndex, storage) {
+    const slots = readRawSlots(storage);
+    if (
+      typeof slotIndex !== 'number' ||
+      !Number.isInteger(slotIndex) ||
+      slotIndex < 0 ||
+      slotIndex >= SAVE_SLOT_COUNT
+    ) {
+      return { ok: false, reason: 'INVALID_SLOT', slots };
+    }
+    const nextSlots = slots.slice();
+    nextSlots[slotIndex] = null;
+    const persisted = writeRawSlots(nextSlots, storage);
+    return {
+      ok: true,
+      slotIndex,
+      slots: persisted,
+    };
+  }
+
   const State = {
     CONFIG,
+    SAVE_STORAGE_KEY,
+    SAVE_SLOT_COUNT,
     createGameState,
+    cloneGameState,
+    formatSaveTimestamp,
+    buildSaveSummary,
+    listSaveSlots,
+    findFirstEmptySlot,
+    saveToSlot,
+    loadFromSlot,
+    clearSaveSlot,
     hasRegionMonopoly,
     calcRent,
     calcPropertyInvested,
@@ -2946,6 +3501,7 @@ body {
     module.exports = State;
   }
 })(typeof window !== 'undefined' ? window : globalThis);
+
   </script>
   <script>
 (function (global) {
@@ -3860,6 +4416,7 @@ body {
     module.exports = Engine;
   }
 })(typeof window !== 'undefined' ? window : globalThis);
+
   </script>
   <script>
 (function (global) {
@@ -5059,7 +5616,7 @@ body {
         !flags.isBusy &&
         items.chooseDice > 0;
       const canUseRoadblock =
-        (state.phase === 'READY' || state.phase === 'ACTION') &&
+        state.phase === 'READY' &&
         !flags.isBusy &&
         items.roadblock > 0;
 
@@ -5125,12 +5682,6 @@ body {
             處理待清償債務
           </button>
         `;
-      } else if (state.phase === 'ACTION') {
-        primaryActionHtml = `
-          <button type="button" class="btn btn-primary btn-lg" data-action="end-turn">
-            結束回合 ▸
-          </button>
-        `;
       } else if (state.phase === 'GAME_OVER') {
         primaryActionHtml = `
           <button type="button" class="btn btn-primary btn-lg" data-action="restart">
@@ -5182,7 +5733,6 @@ body {
           ${primaryActionHtml}
           <div class="turn-actions-row">
             <button type="button" class="btn btn-secondary" data-action="view-properties">我的土地清單</button>
-            <button type="button" class="btn btn-secondary" data-action="restart">重新開始</button>
           </div>
         </div>
       `;
@@ -5200,7 +5750,6 @@ body {
       bind('[data-action="use-roadblock"]', cb.onUseRoadblock);
       bind('[data-action="pay-bail"]', cb.onPayBail);
       bind('[data-action="skip-jail"]', cb.onSkipJail);
-      bind('[data-action="end-turn"]', cb.onEndTurn);
       bind('[data-action="open-choice"]', cb.onOpenChoice);
       bind('[data-action="open-debt"]', cb.onOpenDebt);
       bind('[data-action="view-properties"]', cb.onViewProperties);
@@ -5275,6 +5824,7 @@ body {
   function openModal(titleId, innerHtml, options) {
     const modal = document.getElementById('action-modal');
     const app = document.getElementById('game-app');
+    const setupModal = document.getElementById('setup-modal');
     if (!modal) return;
     if (modalDismissCleanup) {
       modalDismissCleanup();
@@ -5292,6 +5842,9 @@ body {
     modal.classList.toggle('is-cpu-acting', cpuLocked);
     syncCpuTabLock(modal, cpuLocked);
     if (app) app.setAttribute('inert', '');
+    if (setupModal && !setupModal.classList.contains('hidden')) {
+      setupModal.setAttribute('inert', '');
+    }
 
     if (options && options.dismissible) {
       const handleKeyDown = (e) => {
@@ -5325,6 +5878,7 @@ body {
   function closeModal() {
     const modal = document.getElementById('action-modal');
     const app = document.getElementById('game-app');
+    const setupModal = document.getElementById('setup-modal');
     if (modalDismissCleanup) {
       modalDismissCleanup();
       modalDismissCleanup = null;
@@ -5340,6 +5894,7 @@ body {
     modal.removeAttribute('aria-labelledby');
     modal.innerHTML = '';
     if (app) app.removeAttribute('inert');
+    if (setupModal) setupModal.removeAttribute('inert');
   }
 
   function isModalOpen() {
@@ -6083,6 +6638,137 @@ body {
     });
   }
 
+  function syncTopUtilityBar(flags) {
+    const f = flags || {};
+    const saveBtn = document.getElementById('top-save-btn');
+    const loadBtn = document.getElementById('top-load-btn');
+    if (saveBtn) saveBtn.disabled = !f.canSave;
+    if (loadBtn) loadBtn.disabled = !f.canLoad;
+  }
+
+  function showSaveSlotsModal(slots, options) {
+    const { State } = getDeps();
+    const slotCount = (State && State.SAVE_SLOT_COUNT) || 5;
+    const opts = options || {};
+    const mode = opts.mode === 'overwrite' ? 'overwrite' : 'load';
+    const isOverwrite = mode === 'overwrite';
+    const titleId = 'modal-title-save-slots';
+    const titleText = isOverwrite ? '選擇要覆蓋的存檔格' : '讀取／管理存檔進度';
+    const subtitleText = isOverwrite
+      ? '5 個存檔格已滿，請點選要清掉並改存目前進度的格子，或先按「清除」清空舊檔。'
+      : '共 5 個存檔格，點選任一有進度的格子即可讀取，或按右側「清除」清空該格。';
+    const closeText = isOverwrite ? '取消' : '關閉';
+
+    const normalized = Array.isArray(slots) ? slots : [];
+    const cardsHtml = [];
+
+    for (let i = 0; i < slotCount; i++) {
+      const record = normalized[i] || null;
+      const slotNum = i + 1;
+      if (record && record.summary) {
+        const timeText = record.savedAtText || '';
+        const headline = record.summary.headline || '';
+        const playersLine = record.summary.playersLine || '';
+        const actionAttr = isOverwrite
+          ? `data-overwrite-slot="${i}"`
+          : `data-load-slot="${i}"`;
+        const mainAria = isOverwrite
+          ? `覆蓋 第 ${slotNum} 格 ${timeText} ${headline} ${playersLine}`
+          : `讀取 第 ${slotNum} 格 ${timeText} ${headline} ${playersLine}`;
+
+        cardsHtml.push(`
+          <div class="save-slot-card${isOverwrite ? ' is-overwrite' : ''}" data-slot-index="${i}">
+            <button type="button" class="save-slot-main" ${actionAttr} aria-label="${escapeHtml(mainAria)}">
+              <div class="save-slot-header">
+                <span class="save-slot-badge">第 ${slotNum} 格</span>
+                <span class="save-slot-time">🕒 ${escapeHtml(timeText)}</span>
+              </div>
+              <div class="save-slot-headline">${escapeHtml(headline)}</div>
+              <div class="save-slot-players">${escapeHtml(playersLine)}</div>
+            </button>
+            <button type="button" class="btn btn-secondary save-slot-clear-btn" data-clear-slot="${i}" aria-label="清除第 ${slotNum} 格存檔">清除</button>
+          </div>
+        `);
+      } else if (isOverwrite) {
+        cardsHtml.push(`
+          <div class="save-slot-card is-empty is-overwrite" data-slot-index="${i}">
+            <button type="button" class="save-slot-main" data-overwrite-slot="${i}" aria-label="第 ${slotNum} 格：空位，可直接存入目前進度">
+              <div class="save-slot-header">
+                <span class="save-slot-badge">第 ${slotNum} 格</span>
+                <span class="save-slot-time">空位</span>
+              </div>
+              <div class="save-slot-empty-text">（空位 — 點擊可直接存入此格）</div>
+            </button>
+          </div>
+        `);
+      } else {
+        cardsHtml.push(`
+          <div class="save-slot-card is-empty" data-slot-index="${i}">
+            <div class="save-slot-empty">
+              <span class="save-slot-badge">第 ${slotNum} 格</span>
+              <span class="save-slot-empty-text">（空位 — 尚未存檔）</span>
+            </div>
+          </div>
+        `);
+      }
+    }
+
+    openModal(
+      titleId,
+      `
+        <h2 id="${titleId}" class="modal-title">${escapeHtml(titleText)}</h2>
+        <p class="modal-desc">${escapeHtml(subtitleText)}</p>
+        <div class="save-slots-list">
+          ${cardsHtml.join('')}
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" data-action="close-saves">${escapeHtml(closeText)}</button>
+        </div>
+      `,
+      { dismissible: true, onDismiss: opts.onCancel }
+    );
+
+    const modal = document.getElementById('action-modal');
+    if (!modal) return;
+
+    const loadBtns = modal.querySelectorAll('[data-load-slot]');
+    for (let i = 0; i < loadBtns.length; i++) {
+      loadBtns[i].addEventListener('click', () => {
+        const idx = parseInt(loadBtns[i].getAttribute('data-load-slot'), 10);
+        if (typeof opts.onLoadSlot === 'function') opts.onLoadSlot(idx);
+      });
+    }
+
+    const overwriteBtns = modal.querySelectorAll('[data-overwrite-slot]');
+    for (let i = 0; i < overwriteBtns.length; i++) {
+      overwriteBtns[i].addEventListener('click', () => {
+        const idx = parseInt(overwriteBtns[i].getAttribute('data-overwrite-slot'), 10);
+        if (typeof opts.onOverwriteSlot === 'function') opts.onOverwriteSlot(idx);
+      });
+    }
+
+    const clearBtns = modal.querySelectorAll('[data-clear-slot]');
+    for (let i = 0; i < clearBtns.length; i++) {
+      clearBtns[i].addEventListener('click', () => {
+        const idx = parseInt(clearBtns[i].getAttribute('data-clear-slot'), 10);
+        if (typeof opts.onClearSlot === 'function') {
+          const updated = opts.onClearSlot(idx);
+          if (Array.isArray(updated)) {
+            showSaveSlotsModal(updated, opts);
+          }
+        }
+      });
+    }
+
+    const closeBtn = modal.querySelector('[data-action="close-saves"]');
+    if (closeBtn) {
+      closeBtn.addEventListener('click', () => {
+        closeModal();
+        if (typeof opts.onCancel === 'function') opts.onCancel();
+      });
+    }
+  }
+
   const UI = {
     CHARACTERS,
     getCharacter,
@@ -6103,9 +6789,11 @@ body {
     showGameApp,
     renderMap,
     renderSidebar,
+    syncTopUtilityBar,
     openModal,
     closeModal,
     isModalOpen,
+    showSaveSlotsModal,
     showJunctionModal,
     showPortModal,
     showAirportModal,
@@ -6131,6 +6819,7 @@ body {
     module.exports = UI;
   }
 })(typeof window !== 'undefined' ? window : globalThis);
+
   </script>
   <script>
 (function () {
@@ -6140,7 +6829,7 @@ body {
   const ROLL_ANIM_MS = 780;
   const ORDER_ROLL_ANIM_MS = 950;
   const FLICKER_MS = 85;
-  const CPU_THINK_MS = 2000;
+  const CPU_THINK_MS = 1000;
   const CPU_CLICK_HIGHLIGHT_MS = 520;
 
   let state = null;
@@ -6275,9 +6964,63 @@ body {
     scheduleCpuAction(`#turn-panel [data-action="${action}"]`);
   }
 
-  function maybeScheduleCpuEndTurn() {
-    if (!isCpuActive() || state.phase !== 'ACTION') return;
-    scheduleCpuAction('#turn-panel [data-action="end-turn"]');
+  function canSaveNow() {
+    const { UI } = getNS();
+    const player = getActivePlayer();
+    return Boolean(
+      state &&
+        player &&
+        !player.isCpu &&
+        state.phase === 'READY' &&
+        !isRolling &&
+        !(UI && typeof UI.isModalOpen === 'function' && UI.isModalOpen())
+    );
+  }
+
+  function canLoadNow() {
+    const { UI } = getNS();
+    if (!state) return true;
+    const player = getActivePlayer();
+    const modalOpen = Boolean(UI && typeof UI.isModalOpen === 'function' && UI.isModalOpen());
+    if (modalOpen) return false;
+    if (state.phase === 'GAME_OVER') return true;
+    return Boolean(player && !player.isCpu && state.phase === 'READY' && !isRolling);
+  }
+
+  function syncTopBar() {
+    const { UI } = getNS();
+    if (UI && typeof UI.syncTopUtilityBar === 'function') {
+      UI.syncTopUtilityBar({
+        canSave: canSaveNow(),
+        canLoad: canLoadNow(),
+      });
+    }
+  }
+
+  function advanceToNextTurn() {
+    const { Engine, BOARD, UI } = getNS();
+    if (!state || state.phase === 'GAME_OVER' || !Engine) return;
+
+    clearCpuTimers();
+    Engine.nextTurn(state);
+    const nextPlayer = getActivePlayer();
+    if (nextPlayer) {
+      addLog(`—— 第 ${state.turnNumber} 回合：輪到 ${nextPlayer.name} ——`);
+      if (nextPlayer.islandStay) {
+        const islandName = BOARD.NODES[nextPlayer.islandStay]
+          ? BOARD.NODES[nextPlayer.islandStay].name
+          : nextPlayer.islandStay;
+        UI.showToast(`輪到 ${nextPlayer.name} 轉動${islandName}轉盤！`);
+      } else {
+        UI.showToast(
+          nextPlayer.isCpu
+            ? `輪到 ${nextPlayer.name}（電腦）擲骰子！`
+            : `輪到 ${nextPlayer.name} 擲骰子！`
+        );
+      }
+    }
+    renderAll();
+    maybeScheduleCpuTurnStart();
   }
 
   function getSidebarCallbacks() {
@@ -6288,7 +7031,6 @@ body {
       onUseRoadblock: handleUseRoadblock,
       onPayBail: handlePayBail,
       onSkipJail: handleSkipJail,
-      onEndTurn: handleEndTurn,
       onOpenChoice: openJunctionIfPending,
       onOpenDebt: openDebtIfPending,
       onViewProperties: handleViewProperties,
@@ -6327,6 +7069,7 @@ body {
       rollingDie2,
       isBusy: isRolling || state.phase === 'MOVING',
     });
+    syncTopBar();
   }
 
   function handleNodeClick(nodeId) {
@@ -6338,7 +7081,8 @@ body {
     if (state.phase === 'WAITING_CHOICE' || state.phase === 'DEBT' || state.phase === 'GAME_OVER') {
       return;
     }
-    UI.showNodeDetailModal(state, nodeId);
+    UI.showNodeDetailModal(state, nodeId, syncTopBar);
+    syncTopBar();
   }
 
   function handleViewProperties() {
@@ -6347,7 +7091,8 @@ body {
     if (!state || !UI || !player) return;
     if (isCpuActive()) return;
     if (state.phase === 'DEBT') return;
-    UI.showPropertyDrawer(state, player);
+    UI.showPropertyDrawer(state, player, syncTopBar);
+    syncTopBar();
   }
 
   function handleRestart() {
@@ -6360,6 +7105,7 @@ body {
       UI.hideOrderModal();
       UI.showSetup();
     }
+    syncTopBar();
   }
 
   function startGame(orderedConfigs) {
@@ -6468,28 +7214,40 @@ body {
     ) {
       return;
     }
-    UI.showChooseDiceModal((val) => {
-      handleRoll(val);
-    });
+    UI.showChooseDiceModal(
+      (val) => {
+        syncTopBar();
+        handleRoll(val);
+      },
+      syncTopBar
+    );
+    syncTopBar();
   }
 
   function handleUseRoadblock() {
     const { Engine, BOARD, UI } = getNS();
     if (!state || isRolling) return;
     if (isCpuActive()) return;
-    if (state.phase !== 'READY' && state.phase !== 'ACTION') return;
+    if (state.phase !== 'READY') return;
     const player = getActivePlayer();
     if (!player || !player.items || player.items.roadblock <= 0) return;
 
-    UI.showRoadblockModal(state, (nodeId) => {
-      const res = Engine.placeRoadblock(state, nodeId);
-      if (res.ok) {
-        const name = BOARD.NODES[nodeId] ? BOARD.NODES[nodeId].name : nodeId;
-        UI.showToast(`已在「${name}」放置擋路柵欄！`, 'gain');
-        addLog(`${player.name} 在「${name}」放置了擋路柵欄 🚧。`);
-        renderAll();
-      }
-    });
+    UI.showRoadblockModal(
+      state,
+      (nodeId) => {
+        const res = Engine.placeRoadblock(state, nodeId);
+        if (res.ok) {
+          const name = BOARD.NODES[nodeId] ? BOARD.NODES[nodeId].name : nodeId;
+          UI.showToast(`已在「${name}」放置擋路柵欄！`, 'gain');
+          addLog(`${player.name} 在「${name}」放置了擋路柵欄 🚧。`);
+          renderAll();
+        } else {
+          syncTopBar();
+        }
+      },
+      syncTopBar
+    );
+    syncTopBar();
   }
 
   function handleSpinWheel() {
@@ -6537,8 +7295,7 @@ body {
         }
 
         state.phase = 'ACTION';
-        renderAll();
-        maybeScheduleCpuEndTurn();
+        advanceToNextTurn();
       },
       () => {
         if (player.isCpu) {
@@ -6587,8 +7344,7 @@ body {
     Engine.skipTurnInJail(state);
     addLog(`${player.name} 在留置所休息一回合。`);
     UI.showToast(`${player.name} 留置休息一回合。`);
-    renderAll();
-    maybeScheduleCpuEndTurn();
+    advanceToNextTurn();
   }
 
   function runNextStep(chosenNodeId) {
@@ -6682,8 +7438,7 @@ body {
       state.phase = 'ACTION';
       pendingJunctionOptions = null;
       addLog('所有路線現金不足，結束本回合移動。');
-      renderAll();
-      maybeScheduleCpuEndTurn();
+      advanceToNextTurn();
       return;
     }
     const optionsSnapshot = pendingJunctionOptions;
@@ -6740,8 +7495,7 @@ body {
               }, STEP_MS);
             } else {
               state.phase = 'ACTION';
-              renderAll();
-              maybeScheduleCpuEndTurn();
+              advanceToNextTurn();
             }
             return;
           }
@@ -6810,13 +7564,11 @@ body {
               addLog(`${player.name} 獨佔「${regionName}」區域，過路費提升為 1.5 倍！`);
             }
           }
-          renderAll();
-          maybeScheduleCpuEndTurn();
+          advanceToNextTurn();
         },
         () => {
           addLog(`${player.name} 放棄購買 ${node.name}。`);
-          renderAll();
-          maybeScheduleCpuEndTurn();
+          advanceToNextTurn();
         }
       );
       if (cpuDecision) {
@@ -6833,7 +7585,7 @@ body {
           `${node.name}（最高等級）`,
           `這裡已經是你建造的頂級地標（${BOARD.LEVEL_LABELS[prop.level]}），無須再升級！`,
           '確認',
-          () => maybeScheduleCpuEndTurn()
+          () => advanceToNextTurn()
         );
         if (cpuDecision) {
           scheduleCpuAction(`#action-modal [data-action="${cpuDecision}"]`);
@@ -6856,13 +7608,11 @@ body {
               `${player.name} 將 ${node.name} 升級為 Lv.${upgraded.level}（${BOARD.LEVEL_LABELS[upgraded.level]}）。`
             );
           }
-          renderAll();
-          maybeScheduleCpuEndTurn();
+          advanceToNextTurn();
         },
         () => {
           addLog(`${player.name} 維持 ${node.name} 目前等級。`);
-          renderAll();
-          maybeScheduleCpuEndTurn();
+          advanceToNextTurn();
         }
       );
       if (cpuDecision) {
@@ -6885,7 +7635,7 @@ body {
           `過路費：${landing.name}`,
           `此地屬於 ${landing.ownerName}，已自動支付過路費 ${UI.formatMoney(landing.rent)}。`,
           '確認',
-          () => maybeScheduleCpuEndTurn()
+          () => advanceToNextTurn()
         );
         if (cpuDecision) {
           scheduleCpuAction(`#action-modal [data-action="${cpuDecision}"]`);
@@ -6909,7 +7659,7 @@ body {
           landing.name,
           `已自動繳交稅金 ${UI.formatMoney(landing.amount)}。`,
           '確認',
-          () => maybeScheduleCpuEndTurn()
+          () => advanceToNextTurn()
         );
         if (cpuDecision) {
           scheduleCpuAction(`#action-modal [data-action="${cpuDecision}"]`);
@@ -6948,14 +7698,14 @@ body {
             `${player.name} 領取經過起點獎金 ${UI.formatMoney(State.CONFIG.startSalary)}。`
           );
         }
-        renderAll();
         if (card.effect && card.effect.type === 'move_to') {
+          renderAll();
           resolveCurrentLanding();
         } else {
           if (card.effect && card.effect.type === 'jail') {
             UI.showToast(`${player.name} 被送往留置所！`, 'loss');
           }
-          maybeScheduleCpuEndTurn();
+          advanceToNextTurn();
         }
       });
       if (cpuDecision) {
@@ -6977,13 +7727,11 @@ body {
             addLog(`${player.name} 從${landing.name}搭船前往${destName}，下回合停留轉動轉盤！`);
             UI.showToast(`已抵達${destName}！下回合轉動轉盤`);
           }
-          renderAll();
-          maybeScheduleCpuEndTurn();
+          advanceToNextTurn();
         },
         () => {
           addLog(`${player.name} 留在${landing.name}，未搭船。`);
-          renderAll();
-          maybeScheduleCpuEndTurn();
+          advanceToNextTurn();
         }
       );
       if (cpuDecision) {
@@ -7008,13 +7756,11 @@ body {
             addLog(`${player.name} 從${landing.name}搭機直飛${destName}！`);
             UI.showToast(`✈️ 已飛抵${destName}！`);
           }
-          renderAll();
-          maybeScheduleCpuEndTurn();
+          advanceToNextTurn();
         },
         () => {
           addLog(`${player.name} 留在${landing.name}。`);
-          renderAll();
-          maybeScheduleCpuEndTurn();
+          advanceToNextTurn();
         }
       );
       if (cpuDecision) {
@@ -7027,15 +7773,13 @@ body {
       player.islandStay = landing.nodeId;
       addLog(`${player.name} 抵達${landing.name}，下回合停留並轉動幸運轉盤！`);
       UI.showToast(`已抵達${landing.name}！下回合轉動轉盤`);
-      renderAll();
-      maybeScheduleCpuEndTurn();
+      advanceToNextTurn();
       return;
     }
 
     if (landing.type === 'rest') {
       UI.showToast(`在${landing.name}悠閒休息！`);
-      renderAll();
-      maybeScheduleCpuEndTurn();
+      advanceToNextTurn();
       return;
     }
 
@@ -7043,40 +7787,85 @@ body {
       if (landing.justVisiting) {
         UI.showToast('只是探監參觀，平安無事。');
       }
-      renderAll();
-      maybeScheduleCpuEndTurn();
+      advanceToNextTurn();
       return;
     }
 
     // start or fallback
-    renderAll();
-    maybeScheduleCpuEndTurn();
+    advanceToNextTurn();
   }
 
-  function handleEndTurn() {
-    const { Engine, BOARD, UI } = getNS();
-    if (!state || isRolling || state.phase !== 'ACTION') return;
+  function handleSaveGame() {
+    const { State, UI } = getNS();
+    if (!State || !UI || !canSaveNow()) return;
 
-    clearCpuTimers();
-    Engine.nextTurn(state);
-    const nextPlayer = getActivePlayer();
-    if (nextPlayer) {
-      addLog(`—— 第 ${state.turnNumber} 回合：輪到 ${nextPlayer.name} ——`);
-      if (nextPlayer.islandStay) {
-        const islandName = BOARD.NODES[nextPlayer.islandStay]
-          ? BOARD.NODES[nextPlayer.islandStay].name
-          : nextPlayer.islandStay;
-        UI.showToast(`輪到 ${nextPlayer.name} 轉動${islandName}轉盤！`);
-      } else {
-        UI.showToast(
-          nextPlayer.isCpu
-            ? `輪到 ${nextPlayer.name}（電腦）擲骰子！`
-            : `輪到 ${nextPlayer.name} 擲骰子！`
-        );
-      }
+    const res = State.saveToSlot(state);
+    if (res.ok) {
+      UI.showToast(`💾 已存入第 ${res.slotIndex + 1} 格！`, 'gain');
+      syncTopBar();
+      return;
     }
-    renderAll();
-    maybeScheduleCpuTurnStart();
+
+    if (res.reason === 'FULL') {
+      UI.showSaveSlotsModal(res.slots, {
+        mode: 'overwrite',
+        onOverwriteSlot: (idx) => {
+          const saved = State.saveToSlot(state, { slotIndex: idx });
+          UI.closeModal();
+          if (saved.ok) {
+            UI.showToast(`💾 已清掉舊檔並存入第 ${idx + 1} 格！`, 'gain');
+          }
+          syncTopBar();
+        },
+        onClearSlot: (idx) => {
+          const cleared = State.clearSaveSlot(idx);
+          UI.showToast(`已清除第 ${idx + 1} 格存檔`);
+          return cleared.slots;
+        },
+        onCancel: syncTopBar,
+      });
+      syncTopBar();
+    }
+  }
+
+  function handleOpenLoadModal() {
+    const { State, UI } = getNS();
+    if (!State || !UI || !canLoadNow()) return;
+
+    const slots = State.listSaveSlots();
+    UI.showSaveSlotsModal(slots, {
+      mode: 'load',
+      onLoadSlot: (idx) => {
+        const loaded = State.loadFromSlot(idx);
+        if (!loaded.ok) {
+          UI.showToast('此格尚無存檔', 'loss');
+          return;
+        }
+        clearTimers();
+        pendingJunctionOptions = null;
+        state = loaded.state;
+        UI.closeModal();
+        UI.hideOrderModal();
+        UI.showGameApp();
+        renderAll();
+
+        const active = getActivePlayer();
+        if (active) {
+          UI.showToast(
+            `📂 已讀取第 ${idx + 1} 格存檔！輪到 ${active.name} 擲骰子！`,
+            'gain'
+          );
+        }
+        maybeScheduleCpuTurnStart();
+      },
+      onClearSlot: (idx) => {
+        const cleared = State.clearSaveSlot(idx);
+        UI.showToast(`已清除第 ${idx + 1} 格存檔`);
+        return cleared.slots;
+      },
+      onCancel: syncTopBar,
+    });
+    syncTopBar();
   }
 
   function openTurnOrderScreen() {
@@ -7165,9 +7954,30 @@ body {
       startBtn.addEventListener('click', openTurnOrderScreen);
     }
 
+    const setupLoadBtn = document.getElementById('setup-load-btn');
+    if (setupLoadBtn) {
+      setupLoadBtn.addEventListener('click', handleOpenLoadModal);
+    }
+
+    const topSaveBtn = document.getElementById('top-save-btn');
+    if (topSaveBtn) {
+      topSaveBtn.addEventListener('click', handleSaveGame);
+    }
+
+    const topLoadBtn = document.getElementById('top-load-btn');
+    if (topLoadBtn) {
+      topLoadBtn.addEventListener('click', handleOpenLoadModal);
+    }
+
+    const topRestartBtn = document.getElementById('top-restart-btn');
+    if (topRestartBtn) {
+      topRestartBtn.addEventListener('click', handleRestart);
+    }
+
     syncTotalButtons();
     selectedHumanCount = UI.renderHumanCountButtons(selectedTotalCount, selectedHumanCount);
     UI.renderSetupRows(selectedHumanCount);
+    syncTopBar();
   }
 
   function bindCpuInputGuard() {
@@ -7179,7 +7989,13 @@ body {
           ? evt.target.closest('#turn-panel button, #action-modal button, #action-modal select')
           : null;
         if (!target) return;
-        if (target.matches('[data-action="restart"]')) return;
+        if (
+          target.matches(
+            '[data-action="restart"], [data-load-slot], [data-clear-slot], [data-overwrite-slot], [data-action="close-saves"]'
+          )
+        ) {
+          return;
+        }
         evt.preventDefault();
         evt.stopImmediatePropagation();
       },
@@ -7192,6 +8008,7 @@ body {
     bindSetupEvents();
   });
 })();
+
   </script>
 </body>
 </html>

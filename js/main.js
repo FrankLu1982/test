@@ -5,7 +5,7 @@
   const ROLL_ANIM_MS = 780;
   const ORDER_ROLL_ANIM_MS = 950;
   const FLICKER_MS = 85;
-  const CPU_THINK_MS = 2000;
+  const CPU_THINK_MS = 1000;
   const CPU_CLICK_HIGHLIGHT_MS = 520;
 
   let state = null;
@@ -140,9 +140,63 @@
     scheduleCpuAction(`#turn-panel [data-action="${action}"]`);
   }
 
-  function maybeScheduleCpuEndTurn() {
-    if (!isCpuActive() || state.phase !== 'ACTION') return;
-    scheduleCpuAction('#turn-panel [data-action="end-turn"]');
+  function canSaveNow() {
+    const { UI } = getNS();
+    const player = getActivePlayer();
+    return Boolean(
+      state &&
+        player &&
+        !player.isCpu &&
+        state.phase === 'READY' &&
+        !isRolling &&
+        !(UI && typeof UI.isModalOpen === 'function' && UI.isModalOpen())
+    );
+  }
+
+  function canLoadNow() {
+    const { UI } = getNS();
+    if (!state) return true;
+    const player = getActivePlayer();
+    const modalOpen = Boolean(UI && typeof UI.isModalOpen === 'function' && UI.isModalOpen());
+    if (modalOpen) return false;
+    if (state.phase === 'GAME_OVER') return true;
+    return Boolean(player && !player.isCpu && state.phase === 'READY' && !isRolling);
+  }
+
+  function syncTopBar() {
+    const { UI } = getNS();
+    if (UI && typeof UI.syncTopUtilityBar === 'function') {
+      UI.syncTopUtilityBar({
+        canSave: canSaveNow(),
+        canLoad: canLoadNow(),
+      });
+    }
+  }
+
+  function advanceToNextTurn() {
+    const { Engine, BOARD, UI } = getNS();
+    if (!state || state.phase === 'GAME_OVER' || !Engine) return;
+
+    clearCpuTimers();
+    Engine.nextTurn(state);
+    const nextPlayer = getActivePlayer();
+    if (nextPlayer) {
+      addLog(`—— 第 ${state.turnNumber} 回合：輪到 ${nextPlayer.name} ——`);
+      if (nextPlayer.islandStay) {
+        const islandName = BOARD.NODES[nextPlayer.islandStay]
+          ? BOARD.NODES[nextPlayer.islandStay].name
+          : nextPlayer.islandStay;
+        UI.showToast(`輪到 ${nextPlayer.name} 轉動${islandName}轉盤！`);
+      } else {
+        UI.showToast(
+          nextPlayer.isCpu
+            ? `輪到 ${nextPlayer.name}（電腦）擲骰子！`
+            : `輪到 ${nextPlayer.name} 擲骰子！`
+        );
+      }
+    }
+    renderAll();
+    maybeScheduleCpuTurnStart();
   }
 
   function getSidebarCallbacks() {
@@ -153,7 +207,6 @@
       onUseRoadblock: handleUseRoadblock,
       onPayBail: handlePayBail,
       onSkipJail: handleSkipJail,
-      onEndTurn: handleEndTurn,
       onOpenChoice: openJunctionIfPending,
       onOpenDebt: openDebtIfPending,
       onViewProperties: handleViewProperties,
@@ -192,6 +245,7 @@
       rollingDie2,
       isBusy: isRolling || state.phase === 'MOVING',
     });
+    syncTopBar();
   }
 
   function handleNodeClick(nodeId) {
@@ -203,7 +257,8 @@
     if (state.phase === 'WAITING_CHOICE' || state.phase === 'DEBT' || state.phase === 'GAME_OVER') {
       return;
     }
-    UI.showNodeDetailModal(state, nodeId);
+    UI.showNodeDetailModal(state, nodeId, syncTopBar);
+    syncTopBar();
   }
 
   function handleViewProperties() {
@@ -212,7 +267,8 @@
     if (!state || !UI || !player) return;
     if (isCpuActive()) return;
     if (state.phase === 'DEBT') return;
-    UI.showPropertyDrawer(state, player);
+    UI.showPropertyDrawer(state, player, syncTopBar);
+    syncTopBar();
   }
 
   function handleRestart() {
@@ -225,6 +281,7 @@
       UI.hideOrderModal();
       UI.showSetup();
     }
+    syncTopBar();
   }
 
   function startGame(orderedConfigs) {
@@ -333,28 +390,40 @@
     ) {
       return;
     }
-    UI.showChooseDiceModal((val) => {
-      handleRoll(val);
-    });
+    UI.showChooseDiceModal(
+      (val) => {
+        syncTopBar();
+        handleRoll(val);
+      },
+      syncTopBar
+    );
+    syncTopBar();
   }
 
   function handleUseRoadblock() {
     const { Engine, BOARD, UI } = getNS();
     if (!state || isRolling) return;
     if (isCpuActive()) return;
-    if (state.phase !== 'READY' && state.phase !== 'ACTION') return;
+    if (state.phase !== 'READY') return;
     const player = getActivePlayer();
     if (!player || !player.items || player.items.roadblock <= 0) return;
 
-    UI.showRoadblockModal(state, (nodeId) => {
-      const res = Engine.placeRoadblock(state, nodeId);
-      if (res.ok) {
-        const name = BOARD.NODES[nodeId] ? BOARD.NODES[nodeId].name : nodeId;
-        UI.showToast(`已在「${name}」放置擋路柵欄！`, 'gain');
-        addLog(`${player.name} 在「${name}」放置了擋路柵欄 🚧。`);
-        renderAll();
-      }
-    });
+    UI.showRoadblockModal(
+      state,
+      (nodeId) => {
+        const res = Engine.placeRoadblock(state, nodeId);
+        if (res.ok) {
+          const name = BOARD.NODES[nodeId] ? BOARD.NODES[nodeId].name : nodeId;
+          UI.showToast(`已在「${name}」放置擋路柵欄！`, 'gain');
+          addLog(`${player.name} 在「${name}」放置了擋路柵欄 🚧。`);
+          renderAll();
+        } else {
+          syncTopBar();
+        }
+      },
+      syncTopBar
+    );
+    syncTopBar();
   }
 
   function handleSpinWheel() {
@@ -402,8 +471,7 @@
         }
 
         state.phase = 'ACTION';
-        renderAll();
-        maybeScheduleCpuEndTurn();
+        advanceToNextTurn();
       },
       () => {
         if (player.isCpu) {
@@ -452,8 +520,7 @@
     Engine.skipTurnInJail(state);
     addLog(`${player.name} 在留置所休息一回合。`);
     UI.showToast(`${player.name} 留置休息一回合。`);
-    renderAll();
-    maybeScheduleCpuEndTurn();
+    advanceToNextTurn();
   }
 
   function runNextStep(chosenNodeId) {
@@ -547,8 +614,7 @@
       state.phase = 'ACTION';
       pendingJunctionOptions = null;
       addLog('所有路線現金不足，結束本回合移動。');
-      renderAll();
-      maybeScheduleCpuEndTurn();
+      advanceToNextTurn();
       return;
     }
     const optionsSnapshot = pendingJunctionOptions;
@@ -605,8 +671,7 @@
               }, STEP_MS);
             } else {
               state.phase = 'ACTION';
-              renderAll();
-              maybeScheduleCpuEndTurn();
+              advanceToNextTurn();
             }
             return;
           }
@@ -675,13 +740,11 @@
               addLog(`${player.name} 獨佔「${regionName}」區域，過路費提升為 1.5 倍！`);
             }
           }
-          renderAll();
-          maybeScheduleCpuEndTurn();
+          advanceToNextTurn();
         },
         () => {
           addLog(`${player.name} 放棄購買 ${node.name}。`);
-          renderAll();
-          maybeScheduleCpuEndTurn();
+          advanceToNextTurn();
         }
       );
       if (cpuDecision) {
@@ -698,7 +761,7 @@
           `${node.name}（最高等級）`,
           `這裡已經是你建造的頂級地標（${BOARD.LEVEL_LABELS[prop.level]}），無須再升級！`,
           '確認',
-          () => maybeScheduleCpuEndTurn()
+          () => advanceToNextTurn()
         );
         if (cpuDecision) {
           scheduleCpuAction(`#action-modal [data-action="${cpuDecision}"]`);
@@ -721,13 +784,11 @@
               `${player.name} 將 ${node.name} 升級為 Lv.${upgraded.level}（${BOARD.LEVEL_LABELS[upgraded.level]}）。`
             );
           }
-          renderAll();
-          maybeScheduleCpuEndTurn();
+          advanceToNextTurn();
         },
         () => {
           addLog(`${player.name} 維持 ${node.name} 目前等級。`);
-          renderAll();
-          maybeScheduleCpuEndTurn();
+          advanceToNextTurn();
         }
       );
       if (cpuDecision) {
@@ -750,7 +811,7 @@
           `過路費：${landing.name}`,
           `此地屬於 ${landing.ownerName}，已自動支付過路費 ${UI.formatMoney(landing.rent)}。`,
           '確認',
-          () => maybeScheduleCpuEndTurn()
+          () => advanceToNextTurn()
         );
         if (cpuDecision) {
           scheduleCpuAction(`#action-modal [data-action="${cpuDecision}"]`);
@@ -774,7 +835,7 @@
           landing.name,
           `已自動繳交稅金 ${UI.formatMoney(landing.amount)}。`,
           '確認',
-          () => maybeScheduleCpuEndTurn()
+          () => advanceToNextTurn()
         );
         if (cpuDecision) {
           scheduleCpuAction(`#action-modal [data-action="${cpuDecision}"]`);
@@ -813,14 +874,14 @@
             `${player.name} 領取經過起點獎金 ${UI.formatMoney(State.CONFIG.startSalary)}。`
           );
         }
-        renderAll();
         if (card.effect && card.effect.type === 'move_to') {
+          renderAll();
           resolveCurrentLanding();
         } else {
           if (card.effect && card.effect.type === 'jail') {
             UI.showToast(`${player.name} 被送往留置所！`, 'loss');
           }
-          maybeScheduleCpuEndTurn();
+          advanceToNextTurn();
         }
       });
       if (cpuDecision) {
@@ -842,13 +903,11 @@
             addLog(`${player.name} 從${landing.name}搭船前往${destName}，下回合停留轉動轉盤！`);
             UI.showToast(`已抵達${destName}！下回合轉動轉盤`);
           }
-          renderAll();
-          maybeScheduleCpuEndTurn();
+          advanceToNextTurn();
         },
         () => {
           addLog(`${player.name} 留在${landing.name}，未搭船。`);
-          renderAll();
-          maybeScheduleCpuEndTurn();
+          advanceToNextTurn();
         }
       );
       if (cpuDecision) {
@@ -873,13 +932,11 @@
             addLog(`${player.name} 從${landing.name}搭機直飛${destName}！`);
             UI.showToast(`✈️ 已飛抵${destName}！`);
           }
-          renderAll();
-          maybeScheduleCpuEndTurn();
+          advanceToNextTurn();
         },
         () => {
           addLog(`${player.name} 留在${landing.name}。`);
-          renderAll();
-          maybeScheduleCpuEndTurn();
+          advanceToNextTurn();
         }
       );
       if (cpuDecision) {
@@ -892,15 +949,13 @@
       player.islandStay = landing.nodeId;
       addLog(`${player.name} 抵達${landing.name}，下回合停留並轉動幸運轉盤！`);
       UI.showToast(`已抵達${landing.name}！下回合轉動轉盤`);
-      renderAll();
-      maybeScheduleCpuEndTurn();
+      advanceToNextTurn();
       return;
     }
 
     if (landing.type === 'rest') {
       UI.showToast(`在${landing.name}悠閒休息！`);
-      renderAll();
-      maybeScheduleCpuEndTurn();
+      advanceToNextTurn();
       return;
     }
 
@@ -908,40 +963,85 @@
       if (landing.justVisiting) {
         UI.showToast('只是探監參觀，平安無事。');
       }
-      renderAll();
-      maybeScheduleCpuEndTurn();
+      advanceToNextTurn();
       return;
     }
 
     // start or fallback
-    renderAll();
-    maybeScheduleCpuEndTurn();
+    advanceToNextTurn();
   }
 
-  function handleEndTurn() {
-    const { Engine, BOARD, UI } = getNS();
-    if (!state || isRolling || state.phase !== 'ACTION') return;
+  function handleSaveGame() {
+    const { State, UI } = getNS();
+    if (!State || !UI || !canSaveNow()) return;
 
-    clearCpuTimers();
-    Engine.nextTurn(state);
-    const nextPlayer = getActivePlayer();
-    if (nextPlayer) {
-      addLog(`—— 第 ${state.turnNumber} 回合：輪到 ${nextPlayer.name} ——`);
-      if (nextPlayer.islandStay) {
-        const islandName = BOARD.NODES[nextPlayer.islandStay]
-          ? BOARD.NODES[nextPlayer.islandStay].name
-          : nextPlayer.islandStay;
-        UI.showToast(`輪到 ${nextPlayer.name} 轉動${islandName}轉盤！`);
-      } else {
-        UI.showToast(
-          nextPlayer.isCpu
-            ? `輪到 ${nextPlayer.name}（電腦）擲骰子！`
-            : `輪到 ${nextPlayer.name} 擲骰子！`
-        );
-      }
+    const res = State.saveToSlot(state);
+    if (res.ok) {
+      UI.showToast(`💾 已存入第 ${res.slotIndex + 1} 格！`, 'gain');
+      syncTopBar();
+      return;
     }
-    renderAll();
-    maybeScheduleCpuTurnStart();
+
+    if (res.reason === 'FULL') {
+      UI.showSaveSlotsModal(res.slots, {
+        mode: 'overwrite',
+        onOverwriteSlot: (idx) => {
+          const saved = State.saveToSlot(state, { slotIndex: idx });
+          UI.closeModal();
+          if (saved.ok) {
+            UI.showToast(`💾 已清掉舊檔並存入第 ${idx + 1} 格！`, 'gain');
+          }
+          syncTopBar();
+        },
+        onClearSlot: (idx) => {
+          const cleared = State.clearSaveSlot(idx);
+          UI.showToast(`已清除第 ${idx + 1} 格存檔`);
+          return cleared.slots;
+        },
+        onCancel: syncTopBar,
+      });
+      syncTopBar();
+    }
+  }
+
+  function handleOpenLoadModal() {
+    const { State, UI } = getNS();
+    if (!State || !UI || !canLoadNow()) return;
+
+    const slots = State.listSaveSlots();
+    UI.showSaveSlotsModal(slots, {
+      mode: 'load',
+      onLoadSlot: (idx) => {
+        const loaded = State.loadFromSlot(idx);
+        if (!loaded.ok) {
+          UI.showToast('此格尚無存檔', 'loss');
+          return;
+        }
+        clearTimers();
+        pendingJunctionOptions = null;
+        state = loaded.state;
+        UI.closeModal();
+        UI.hideOrderModal();
+        UI.showGameApp();
+        renderAll();
+
+        const active = getActivePlayer();
+        if (active) {
+          UI.showToast(
+            `📂 已讀取第 ${idx + 1} 格存檔！輪到 ${active.name} 擲骰子！`,
+            'gain'
+          );
+        }
+        maybeScheduleCpuTurnStart();
+      },
+      onClearSlot: (idx) => {
+        const cleared = State.clearSaveSlot(idx);
+        UI.showToast(`已清除第 ${idx + 1} 格存檔`);
+        return cleared.slots;
+      },
+      onCancel: syncTopBar,
+    });
+    syncTopBar();
   }
 
   function openTurnOrderScreen() {
@@ -1030,9 +1130,30 @@
       startBtn.addEventListener('click', openTurnOrderScreen);
     }
 
+    const setupLoadBtn = document.getElementById('setup-load-btn');
+    if (setupLoadBtn) {
+      setupLoadBtn.addEventListener('click', handleOpenLoadModal);
+    }
+
+    const topSaveBtn = document.getElementById('top-save-btn');
+    if (topSaveBtn) {
+      topSaveBtn.addEventListener('click', handleSaveGame);
+    }
+
+    const topLoadBtn = document.getElementById('top-load-btn');
+    if (topLoadBtn) {
+      topLoadBtn.addEventListener('click', handleOpenLoadModal);
+    }
+
+    const topRestartBtn = document.getElementById('top-restart-btn');
+    if (topRestartBtn) {
+      topRestartBtn.addEventListener('click', handleRestart);
+    }
+
     syncTotalButtons();
     selectedHumanCount = UI.renderHumanCountButtons(selectedTotalCount, selectedHumanCount);
     UI.renderSetupRows(selectedHumanCount);
+    syncTopBar();
   }
 
   function bindCpuInputGuard() {
@@ -1044,7 +1165,13 @@
           ? evt.target.closest('#turn-panel button, #action-modal button, #action-modal select')
           : null;
         if (!target) return;
-        if (target.matches('[data-action="restart"]')) return;
+        if (
+          target.matches(
+            '[data-action="restart"], [data-load-slot], [data-clear-slot], [data-overwrite-slot], [data-action="close-saves"]'
+          )
+        ) {
+          return;
+        }
         evt.preventDefault();
         evt.stopImmediatePropagation();
       },

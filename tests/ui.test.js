@@ -160,11 +160,11 @@ test('index.html exposes total/human count groups and order-modal dialog', () =>
   assert.ok(/id="order-modal"[^>]*aria-modal="true"/.test(html));
 });
 
-test('js/main.js defines CPU_THINK_MS = 2000, updates SVG dice via UI.updateDieFace, and wires all CPU helpers', () => {
+test('js/main.js defines CPU_THINK_MS = 1000, updates SVG dice via UI.updateDieFace, and wires all CPU helpers', () => {
   const mainPath = path.resolve(__dirname, '../js/main.js');
   const src = fs.readFileSync(mainPath, 'utf8');
 
-  assert.ok(src.includes('CPU_THINK_MS = 2000'), 'must define CPU_THINK_MS = 2000');
+  assert.ok(src.includes('CPU_THINK_MS = 1000'), 'must define CPU_THINK_MS = 1000');
   assert.ok(src.includes('UI.updateDieFace'), 'must update dice via UI.updateDieFace');
   assert.ok(
     !src.includes('.textContent = String(rollingDie'),
@@ -212,6 +212,11 @@ test('taiwan-monopoly.html single-file bundle is synced, self-contained, compile
 
   assert.ok(bundle.includes('id="order-modal"'), 'bundle missing #order-modal');
   assert.ok(bundle.includes('id="human-count-group"'), 'bundle missing #human-count-group');
+  assert.ok(bundle.includes('id="top-save-btn"'), 'bundle missing #top-save-btn');
+  assert.ok(bundle.includes('id="top-load-btn"'), 'bundle missing #top-load-btn');
+  assert.ok(bundle.includes('id="top-restart-btn"'), 'bundle missing #top-restart-btn');
+  assert.ok(bundle.includes('id="setup-load-btn"'), 'bundle missing #setup-load-btn');
+  assert.ok(bundle.includes('taiwan_monopoly_saves_v1'), 'bundle missing taiwan_monopoly_saves_v1');
   assert.ok(
     bundle.includes('return `$${num.toLocaleString('),
     'bundle corrupted $$ in formatMoney'
@@ -377,7 +382,7 @@ test('js/main.js bindCpuInputGuard blocks trusted non-restart clicks during CPU 
     },
   });
   const restartBtn = makeBtn('[data-action="restart"]', {
-    matches: (pat) => pat === '[data-action="restart"]',
+    matches: (pat) => pat.includes('[data-action="restart"]'),
   });
 
   let orderCallbacks = null;
@@ -530,9 +535,9 @@ test('js/main.js bindCpuInputGuard blocks trusted non-restart clicks during CPU 
   });
   assert.equal(syntheticPrevented, false);
 
-  // CPU think timer scheduled (2000ms); restarting cancels timer and clears .is-cpu-clicking
-  const thinkEntry = Array.from(timers.entries()).find(([, t]) => t.ms === 2000);
-  assert.ok(thinkEntry, 'CPU 2000ms think timer must be scheduled');
+  // CPU think timer scheduled (1000ms); restarting cancels timer and clears .is-cpu-clicking
+  const thinkEntry = Array.from(timers.entries()).find(([, t]) => t.ms === 1000);
+  assert.ok(thinkEntry, 'CPU 1000ms think timer must be scheduled');
   timers.delete(thinkEntry[0]);
   thinkEntry[1].fn();
   assert.equal(rollBtn.classList.contains('is-cpu-clicking'), true);
@@ -733,7 +738,7 @@ test('UI runtime DOM behavior: order-subtitle aria-live, CPU turn status suffix,
   assert.ok(turnPanel.innerHTML.includes('輪到：電腦•孫悟空（自動操作）'));
   assert.ok(!turnPanel.innerHTML.includes('電腦思考中'));
   assert.equal(turnRollBtn.getAttribute('tabindex'), '-1');
-  assert.equal(turnRestartBtn.getAttribute('tabindex'), null);
+  assert.ok(!turnPanel.innerHTML.includes('data-action="restart"'), 'turnPanel should not render restart button during active play');
 
   UI.renderSidebar(cpuState, {}, { isRolling: true });
   assert.ok(turnPanel.innerHTML.includes('輪到：電腦•孫悟空（擲骰中）'));
@@ -861,3 +866,460 @@ test('UI.showBuyModal and UI.showUpgradeModal render 4-tier Lv.0..Lv.3 high-toll
   assert.ok(!actionModal.innerHTML.includes('data-action="upgrade"'));
 });
 
+test('index.html places .top-utility-bar before .map-brand and exposes #setup-load-btn', () => {
+  const html = fs.readFileSync(path.resolve(__dirname, '../index.html'), 'utf8');
+  const headerIdx = html.indexOf('<header class="map-header">');
+  const toolbarIdx = html.indexOf('class="top-utility-bar"');
+  const brandIdx = html.indexOf('class="map-brand"');
+
+  assert.ok(headerIdx !== -1 && toolbarIdx !== -1 && brandIdx !== -1);
+  assert.ok(headerIdx < toolbarIdx && toolbarIdx < brandIdx, '.top-utility-bar must be first child of .map-header');
+  assert.ok(/class="top-utility-bar"[^>]*role="toolbar"/.test(html), '.top-utility-bar must have role="toolbar"');
+  assert.ok(html.includes('id="top-save-btn"'));
+  assert.ok(html.includes('id="top-load-btn"'));
+  assert.ok(html.includes('id="top-restart-btn"'));
+  assert.ok(html.includes('id="setup-load-btn"'));
+});
+
+test('UI.renderSidebar omits end-turn, omits active-play restart, and restricts roadblock to READY', () => {
+  const vm = require('node:vm');
+  const BOARD = require(path.resolve(__dirname, '../data/board.js'));
+  const State = require(path.resolve(__dirname, '../js/state.js'));
+  const uiSrc = fs.readFileSync(UI_PATH, 'utf8');
+
+  const turnPanel = {
+    innerHTML: '',
+    classList: { toggle() {} },
+    querySelector: () => null,
+    querySelectorAll: () => [],
+  };
+  const fakeWindow = { TaiwanMonopoly: { BOARD, State } };
+  const fakeDocument = {
+    getElementById: (id) => (id === 'turn-panel' ? turnPanel : null),
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  };
+  vm.runInNewContext(uiSrc, { window: fakeWindow, document: fakeDocument, setTimeout, clearTimeout }, { filename: 'js/ui.js' });
+  const UI = fakeWindow.TaiwanMonopoly.UI;
+
+  const s = State.createGameState([
+    { name: '阿明', color: '#e05a47', token: 'nezha', isCpu: false },
+    { name: '小美', color: '#2b82c9', token: 'wukong', isCpu: false },
+  ]);
+  s.players[0].items.roadblock = 1;
+
+  s.phase = 'READY';
+  UI.renderSidebar(s, {}, {});
+  assert.ok(!turnPanel.innerHTML.includes('data-action="end-turn"'));
+  assert.ok(!turnPanel.innerHTML.includes('結束回合'));
+  assert.ok(!turnPanel.innerHTML.includes('data-action="restart"'));
+  assert.ok(/data-action="use-roadblock"[^>]*(?!disabled)/.test(turnPanel.innerHTML));
+
+  s.phase = 'ACTION';
+  UI.renderSidebar(s, {}, {});
+  assert.ok(!turnPanel.innerHTML.includes('data-action="end-turn"'));
+  assert.ok(!turnPanel.innerHTML.includes('結束回合'));
+  assert.ok(!turnPanel.innerHTML.includes('data-action="restart"'));
+  assert.ok(/data-action="use-roadblock"[^>]*disabled/.test(turnPanel.innerHTML));
+
+  s.phase = 'GAME_OVER';
+  UI.renderSidebar(s, {}, {});
+  assert.ok(turnPanel.innerHTML.includes('data-action="restart"'));
+  assert.ok(turnPanel.innerHTML.includes('再玩一局'));
+});
+
+test('UI.syncTopUtilityBar toggles disabled state on #top-save-btn and #top-load-btn', () => {
+  const vm = require('node:vm');
+  const BOARD = require(path.resolve(__dirname, '../data/board.js'));
+  const State = require(path.resolve(__dirname, '../js/state.js'));
+  const uiSrc = fs.readFileSync(UI_PATH, 'utf8');
+
+  const saveBtn = { disabled: false };
+  const loadBtn = { disabled: false };
+  const fakeWindow = { TaiwanMonopoly: { BOARD, State } };
+  const fakeDocument = {
+    getElementById: (id) => {
+      if (id === 'top-save-btn') return saveBtn;
+      if (id === 'top-load-btn') return loadBtn;
+      return null;
+    },
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  };
+  vm.runInNewContext(uiSrc, { window: fakeWindow, document: fakeDocument, setTimeout, clearTimeout }, { filename: 'js/ui.js' });
+  const UI = fakeWindow.TaiwanMonopoly.UI;
+
+  UI.syncTopUtilityBar({ canSave: false, canLoad: true });
+  assert.equal(saveBtn.disabled, true);
+  assert.equal(loadBtn.disabled, false);
+
+  UI.syncTopUtilityBar({ canSave: true, canLoad: false });
+  assert.equal(saveBtn.disabled, false);
+  assert.equal(loadBtn.disabled, true);
+});
+
+test('UI.showSaveSlotsModal renders sibling buttons, refreshes in place on clear, and sets inert on visible setup-modal', () => {
+  const vm = require('node:vm');
+  const BOARD = require(path.resolve(__dirname, '../data/board.js'));
+  const State = require(path.resolve(__dirname, '../js/state.js'));
+  const uiSrc = fs.readFileSync(UI_PATH, 'utf8');
+
+  const makeAttrs = () => {
+    const map = new Map();
+    return {
+      map,
+      setAttribute: (k, v) => map.set(k, String(v)),
+      getAttribute: (k) => (map.has(k) ? map.get(k) : null),
+      removeAttribute: (k) => map.delete(k),
+    };
+  };
+  const makeClassList = (initial) => {
+    const set = new Set(initial || []);
+    return {
+      add: (c) => set.add(c),
+      remove: (c) => set.delete(c),
+      toggle: (c, f) => (f ? set.add(c) : set.delete(c)),
+      contains: (c) => set.has(c),
+    };
+  };
+
+  let clearBtn0 = null;
+  const setupModal = { classList: makeClassList([]), ...makeAttrs() };
+  const gameApp = { classList: makeClassList(['hidden']), ...makeAttrs() };
+  const actionModal = {
+    innerHTML: '',
+    classList: makeClassList(['hidden']),
+    ...makeAttrs(),
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    querySelector: (sel) => {
+      if (sel === 'button:not(:disabled)') return clearBtn0;
+      return null;
+    },
+    querySelectorAll: (sel) => {
+      if (sel === '[data-clear-slot]') return clearBtn0 ? [clearBtn0] : [];
+      return [];
+    },
+  };
+
+  const fakeWindow = { TaiwanMonopoly: { BOARD, State } };
+  const fakeDocument = {
+    getElementById: (id) => {
+      if (id === 'action-modal') return actionModal;
+      if (id === 'setup-modal') return setupModal;
+      if (id === 'game-app') return gameApp;
+      return null;
+    },
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  };
+  vm.runInNewContext(uiSrc, { window: fakeWindow, document: fakeDocument, setTimeout, clearTimeout }, { filename: 'js/ui.js' });
+  const UI = fakeWindow.TaiwanMonopoly.UI;
+
+  const s = State.createGameState([
+    { id: 'p1', name: '阿明', color: '#e05a47', token: 'nezha', isCpu: false },
+    { id: 'p2', name: '電腦•孫悟空', color: '#d9822b', token: 'wukong', isCpu: true },
+  ]);
+  s.turnNumber = 8;
+  const slots = [
+    {
+      slotIndex: 0,
+      savedAt: Date.now(),
+      savedAtText: '2026/12/29 10:00',
+      summary: State.buildSaveSummary(s),
+      state: s,
+    },
+    null,
+    null,
+    null,
+    null,
+  ];
+
+  let clearListener = null;
+  clearBtn0 = {
+    getAttribute: (k) => (k === 'data-clear-slot' ? '0' : null),
+    addEventListener: (t, fn) => {
+      if (t === 'click') clearListener = fn;
+    },
+    focus: () => {},
+  };
+
+  let clearedIdx = null;
+  UI.showSaveSlotsModal(slots, {
+    mode: 'load',
+    onClearSlot: (idx) => {
+      clearedIdx = idx;
+      slots[idx] = null;
+      return slots;
+    },
+  });
+
+  assert.equal(setupModal.getAttribute('inert'), '');
+  assert.equal((actionModal.innerHTML.match(/class="save-slot-card/g) || []).length, 5);
+  assert.ok(actionModal.innerHTML.includes('2026/12/29 10:00'));
+  assert.ok(actionModal.innerHTML.includes('第 8 回合 • 輪到：阿明（起點）'));
+  assert.ok(actionModal.innerHTML.includes('阿明 $15,000(0地)'));
+  assert.ok(!/<button[^>]*>(?:(?!<\/button>)[\s\S])*?<button/.test(actionModal.innerHTML), 'must not nest <button> inside <button>');
+  assert.ok(/data-clear-slot="0"[^>]*aria-label="[^"]*清除/.test(actionModal.innerHTML), 'clear button aria-label must include visible text 清除');
+  assert.ok(
+    /data-load-slot="0"[^>]*aria-label="[^"]*第 1 格 2026\/12\/29 10:00 第 8 回合 • 輪到：阿明（起點） 阿明 \$15,000\(0地\)/.test(actionModal.innerHTML),
+    'load button aria-label must include contiguous slot label, timestamp, headline, and playersLine'
+  );
+
+  clearBtn0 = null;
+  clearListener();
+  assert.equal(clearedIdx, 0);
+  assert.ok(!actionModal.innerHTML.includes('2026/12/29 10:00'), 'modal should refresh in place after clearing slot');
+
+  UI.showSaveSlotsModal(
+    [
+      {
+        slotIndex: 0,
+        savedAt: Date.now(),
+        savedAtText: '2026/12/29 10:00',
+        summary: State.buildSaveSummary(s),
+        state: s,
+      },
+      null,
+      null,
+      null,
+      null,
+    ],
+    { mode: 'overwrite' }
+  );
+  assert.ok(
+    /data-overwrite-slot="0"[^>]*aria-label="[^"]*第 1 格 2026\/12\/29 10:00 第 8 回合 • 輪到：阿明（起點） 阿明 \$15,000\(0地\)/.test(actionModal.innerHTML),
+    'overwrite button aria-label must include contiguous slot label, timestamp, headline, and playersLine'
+  );
+
+  UI.closeModal();
+  assert.equal(setupModal.getAttribute('inert'), null);
+});
+
+test('js/main.js removes handleEndTurn/maybeScheduleCpuEndTurn and wires 5-slot save/load/overwrite + timer-safe load + single nextTurn on move_to', () => {
+  const vm = require('node:vm');
+  const BOARD = require(path.resolve(__dirname, '../data/board.js'));
+  const State = require(path.resolve(__dirname, '../js/state.js'));
+  const mainSrc = fs.readFileSync(path.resolve(__dirname, '../js/main.js'), 'utf8');
+
+  assert.ok(mainSrc.includes('CPU_THINK_MS = 1000'));
+  assert.ok(!mainSrc.includes('handleEndTurn'));
+  assert.ok(!mainSrc.includes('maybeScheduleCpuEndTurn'));
+  assert.ok(!mainSrc.includes('data-action="end-turn"'));
+
+  const docListeners = new Map();
+  const timers = new Map();
+  let nextTimerId = 1;
+  const mockStore = new Map();
+  const mockStorage = {
+    getItem: (k) => (mockStore.has(k) ? mockStore.get(k) : null),
+    setItem: (k, v) => mockStore.set(k, String(v)),
+  };
+
+  let topbarFlags = null;
+  let saveModalCall = null;
+  let orderCallbacks = null;
+  let cardConfirmCb = null;
+  let infoConfirmCb = null;
+  let nextTurnCount = 0;
+  let resolveLandingCount = 0;
+  let showGameAppCount = 0;
+
+  const buttons = {
+    'start-game-btn': { listeners: new Map(), addEventListener(t, fn) { this.listeners.set(t, fn); } },
+    'top-save-btn': { listeners: new Map(), addEventListener(t, fn) { this.listeners.set(t, fn); } },
+    'top-load-btn': { listeners: new Map(), addEventListener(t, fn) { this.listeners.set(t, fn); } },
+    'top-restart-btn': { listeners: new Map(), addEventListener(t, fn) { this.listeners.set(t, fn); } },
+    'setup-load-btn': { listeners: new Map(), addEventListener(t, fn) { this.listeners.set(t, fn); } },
+  };
+
+  let modalOpen = false;
+  let activeState = null;
+  let sidebarCallbacks = null;
+  let lastRenderAppCount = 0;
+
+  const wrappedState = {
+    ...State,
+    listSaveSlots: () => State.listSaveSlots(mockStorage),
+    saveToSlot: (s, opts) => State.saveToSlot(s, { ...(opts || {}), storage: mockStorage }),
+    loadFromSlot: (idx) => State.loadFromSlot(idx, mockStorage),
+    clearSaveSlot: (idx) => State.clearSaveSlot(idx, mockStorage),
+  };
+
+  const fakeWindow = {
+    TaiwanMonopoly: {
+      BOARD,
+      State: wrappedState,
+      Engine: {
+        rollTurnOrder: (participants) => ({
+          entries: participants.map((p, i) => ({ ...p, orderRoll: 6 - i, rank: i + 1 })),
+          orderedConfigs: participants.map((p, i) => ({ ...p, id: `p${i + 1}`, orderRoll: 6 - i, rank: i + 1 })),
+        }),
+        chooseCpuTurnStartAction: () => 'roll',
+        chooseCpuLandingDecision: () => 'confirm',
+        rollDice: (s) => {
+          s.lastDice = { die1: 2, die2: null, total: 2, usedDouble: false, usedChoose: false };
+          s.stepsRemaining = 2;
+          s.phase = 'MOVING';
+          return s.lastDice;
+        },
+        stepOnce: (s) => {
+          s.stepsRemaining = 0;
+          s.phase = 'ACTION';
+          return { status: 'arrived', passedStart: false, farePaid: 0, hitRoadblock: false, passToll: null };
+        },
+        drawCard: () => ({
+          id: 'chance_move',
+          deck: 'chance',
+          title: '高鐵直達',
+          text: '前往休息站',
+          effect: { type: 'move_to', targetId: 'rest', passStartBonus: false },
+        }),
+        applyCard: (s) => {
+          s.players[s.activePlayerIndex].nodeId = 'rest';
+          return { ok: true, passedStart: false };
+        },
+        resolveLanding: () => {
+          resolveLandingCount += 1;
+          if (resolveLandingCount === 1) {
+            return { type: 'chance', nodeId: 'chance_1' };
+          }
+          return { type: 'rest', nodeId: 'rest', name: '墾丁休憩站' };
+        },
+        nextTurn: (s) => {
+          nextTurnCount += 1;
+          s.activePlayerIndex = (s.activePlayerIndex + 1) % s.players.length;
+          s.turnNumber += 1;
+          s.phase = 'READY';
+        },
+      },
+      UI: {
+        readSetupConfigs: () => [{ name: '阿明', color: '#e05a47', token: 'nezha' }],
+        buildSetupParticipants: () => [
+          { name: '阿明', color: '#e05a47', token: 'nezha', isCpu: false },
+          { name: '電腦•孫悟空', color: '#d9822b', token: 'wukong', isCpu: true },
+        ],
+        renderHumanCountButtons: (_t, h) => h,
+        renderSetupRows: () => {},
+        showOrderModal: (_p, cbs) => { orderCallbacks = cbs; },
+        hideOrderModal: () => {},
+        revealOrderResults: () => {},
+        showSetup: () => {},
+        showGameApp: () => { showGameAppCount += 1; },
+        closeModal: () => { modalOpen = false; },
+        isModalOpen: () => modalOpen,
+        showToast: () => {},
+        renderMap: () => {},
+        renderSidebar: (s, cbs) => { activeState = s; sidebarCallbacks = cbs; },
+        syncTopUtilityBar: (flags) => { topbarFlags = flags; },
+        showSaveSlotsModal: (slots, opts) => {
+          modalOpen = true;
+          saveModalCall = { slots, opts };
+        },
+        showCardModal: (_deck, _card, onConfirm) => {
+          cardConfirmCb = onConfirm;
+        },
+        showInfoModal: (_t, _d, _b, onConfirm) => {
+          infoConfirmCb = onConfirm;
+        },
+        updateDieFace: () => {},
+        formatMoney: (n) => `$${n}`,
+      },
+    },
+  };
+
+  const fakeDocument = {
+    addEventListener(type, fn, capture) {
+      docListeners.set(`${type}:${Boolean(capture)}`, fn);
+    },
+    getElementById(id) {
+      return buttons[id] || null;
+    },
+    querySelector: () => null,
+    querySelectorAll: () => [],
+  };
+
+  vm.runInNewContext(
+    mainSrc,
+    {
+      window: fakeWindow,
+      document: fakeDocument,
+      setTimeout(fn, ms) {
+        const id = nextTimerId++;
+        timers.set(id, { fn, ms });
+        return id;
+      },
+      clearTimeout(id) {
+        timers.delete(id);
+      },
+      setInterval(fn, ms) {
+        const id = nextTimerId++;
+        timers.set(id, { fn, ms });
+        return id;
+      },
+      clearInterval(id) {
+        timers.delete(id);
+      },
+    },
+    { filename: 'js/main.js' }
+  );
+
+  docListeners.get('DOMContentLoaded:false')();
+
+  // Start game with human P1 first, CPU P2 second
+  buttons['start-game-btn'].listeners.get('click')();
+  orderCallbacks.onRollStart();
+  const orderTimer = Array.from(timers.entries()).find(([, t]) => t.ms === 950);
+  timers.delete(orderTimer[0]);
+  orderTimer[1].fn();
+  orderCallbacks.onConfirmStart();
+
+  assert.equal(topbarFlags.canSave, true);
+  assert.equal(topbarFlags.canLoad, true);
+
+  // Sequential saves 1..5
+  for (let i = 0; i < 5; i++) {
+    activeState.turnNumber = i + 10;
+    buttons['top-save-btn'].listeners.get('click')();
+    assert.equal(saveModalCall, null);
+  }
+  // 6th save triggers overwrite modal; overwriting slot 3 updates slot 3
+  activeState.turnNumber = 77;
+  buttons['top-save-btn'].listeners.get('click')();
+  assert.ok(saveModalCall && saveModalCall.opts.mode === 'overwrite');
+  saveModalCall.opts.onOverwriteSlot(3);
+  assert.equal(wrappedState.listSaveSlots()[3].summary.turnNumber, 77);
+  void infoConfirmCb;
+
+  // Drive human roll -> chance move_to rest -> resolves twice, advances turn ONCE to CPU
+  sidebarCallbacks.onRoll();
+  const rollTimer = Array.from(timers.entries()).find(([, t]) => t.ms === 780);
+  timers.delete(rollTimer[0]);
+  rollTimer[1].fn();
+  const stepTimer = Array.from(timers.entries()).find(([, t]) => t.ms === 1000);
+  timers.delete(stepTimer[0]);
+  stepTimer[1].fn();
+  assert.equal(resolveLandingCount, 1);
+  assert.equal(nextTurnCount, 0);
+  cardConfirmCb();
+  assert.equal(resolveLandingCount, 2);
+  assert.equal(nextTurnCount, 1, 'move_to card should advance turn exactly once after destination resolves');
+
+  // Now CPU is active: topbar disables Save & Load, and 1000ms CPU think timer is pending
+  assert.equal(topbarFlags.canSave, false);
+  assert.equal(topbarFlags.canLoad, false);
+  const beforeSaveAttempt = wrappedState.listSaveSlots()[0].summary.turnNumber;
+  buttons['top-save-btn'].listeners.get('click')();
+  assert.equal(wrappedState.listSaveSlots()[0].summary.turnNumber, beforeSaveAttempt);
+  assert.ok(Array.from(timers.values()).some((t) => t.ms === 1000));
+
+  // Restart -> Load slot 3 via #setup-load-btn -> cancels all timers and restores turnNumber 77
+  lastRenderAppCount = showGameAppCount;
+  buttons['top-restart-btn'].listeners.get('click')();
+  assert.equal(timers.size, 0);
+  buttons['setup-load-btn'].listeners.get('click')();
+  assert.equal(saveModalCall.opts.mode, 'load');
+  saveModalCall.opts.onLoadSlot(3);
+  assert.equal(showGameAppCount, lastRenderAppCount + 1);
+  assert.equal(activeState.turnNumber, 77);
+});
