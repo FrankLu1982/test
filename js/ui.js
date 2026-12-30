@@ -167,7 +167,6 @@
   // Manual label offsets (dx, dy) for crowded northern/central nodes to guarantee legibility
   const LABEL_OFFSETS = {
     start: { dx: 0, dy: -16 },
-    keelung: { dx: 26, dy: -10 },
     keelung_port: { dx: 30, dy: 4 },
     taipei: { dx: 28, dy: 4 },
     taipei_airport: { dx: -30, dy: -14 },
@@ -176,7 +175,6 @@
     taoyuan: { dx: -28, dy: -4 },
     fate_3: { dx: 0, dy: -14 },
     hsinchu_county: { dx: 30, dy: 4 },
-    hsinchu_city: { dx: -28, dy: 6 },
     miaoli: { dx: -26, dy: 4 },
     chance_3: { dx: -20, dy: -12 },
     taichung: { dx: -28, dy: 2 },
@@ -184,7 +182,6 @@
     nantou: { dx: 0, dy: 20 },
     yunlin: { dx: -28, dy: 4 },
     tax_1: { dx: -22, dy: -4 },
-    chiayi_city: { dx: 26, dy: -4 },
     chiayi_county: { dx: -28, dy: 12 },
     chiayi_port: { dx: -30, dy: -6 },
     fate_2: { dx: -20, dy: 4 },
@@ -502,12 +499,9 @@
         const region = BOARD.REGIONS[node.region];
         const fill = owner ? owner.color : region ? region.color : '#0d7c92';
         const isCompact =
-          nodeId === 'hsinchu_city' ||
           nodeId === 'hsinchu_county' ||
-          nodeId === 'chiayi_city' ||
           nodeId === 'chiayi_county' ||
-          nodeId === 'taipei' ||
-          nodeId === 'keelung';
+          nodeId === 'taipei';
         const pinRadius = isCompact ? 7 : 8.5;
 
         const pin = svgEl('circle', {
@@ -553,14 +547,6 @@
           y: pos.y + offset.dy,
         });
         label.textContent = node.name.replace(/(縣|市)$/, '');
-        if (
-          nodeId === 'hsinchu_county' ||
-          nodeId === 'hsinchu_city' ||
-          nodeId === 'chiayi_county' ||
-          nodeId === 'chiayi_city'
-        ) {
-          label.textContent = node.name;
-        }
         group.appendChild(label);
 
         if (!owner) {
@@ -1617,7 +1603,7 @@
           目前等級：<strong>Lv.${prop.level} ${BOARD.LEVEL_LABELS[prop.level]}</strong>（過路費 ${formatMoney(curRent)}${isMonopoly ? '，含獨佔 1.5x' : ''}）<br />
           ${
             isMax
-              ? '此地產已達最高等級（地標）！'
+              ? `此地產已達最高等級（${escapeHtml(BOARD.LEVEL_LABELS[State.CONFIG.maxLevel])}）！`
               : `升級至：<strong>Lv.${prop.level + 1} ${BOARD.LEVEL_LABELS[prop.level + 1]}</strong>（過路費提升為 ${formatMoney(nextRent)}）<br />升級費用：<strong>${formatMoney(node.upgradeCost)}</strong> • 目前現金：${formatMoney(player.cash)}`
           }
         </p>

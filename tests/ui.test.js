@@ -779,3 +779,85 @@ test('js/main.js startGame falls back to UI.buildSetupParticipants instead of ba
     'startGame fallback should fill CPU participants via UI.buildSetupParticipants'
   );
 });
+
+test('js/ui.js removes keelung/hsinchu_city/chiayi_city references while preserving ports, and index.html reflects 19 縣市', () => {
+  const uiSrc = fs.readFileSync(UI_PATH, 'utf8');
+  assert.ok(!/\bkeelung\b(?!_port)/.test(uiSrc), 'js/ui.js should not reference removed keelung property');
+  assert.ok(!uiSrc.includes('hsinchu_city'), 'js/ui.js should not reference removed hsinchu_city');
+  assert.ok(!uiSrc.includes('chiayi_city'), 'js/ui.js should not reference removed chiayi_city');
+  assert.ok(uiSrc.includes('keelung_port'), 'js/ui.js must keep keelung_port');
+  assert.ok(uiSrc.includes('chiayi_port'), 'js/ui.js must keep chiayi_port');
+  assert.ok(
+    uiSrc.includes('BOARD.LEVEL_LABELS[State.CONFIG.maxLevel]'),
+    'showUpgradeModal should read max-level label dynamically from BOARD.LEVEL_LABELS[State.CONFIG.maxLevel]'
+  );
+
+  const html = fs.readFileSync(path.resolve(__dirname, '../index.html'), 'utf8');
+  assert.ok(html.includes('19 縣市'), 'index.html should display 19 縣市');
+  assert.ok(!html.includes('22 縣市'), 'index.html should not still say 22 縣市');
+});
+
+test('UI.showBuyModal and UI.showUpgradeModal render 4-tier Lv.0..Lv.3 high-toll economy cleanly', () => {
+  const vm = require('node:vm');
+  const BOARD = require(path.resolve(__dirname, '../data/board.js'));
+  const State = require(path.resolve(__dirname, '../js/state.js'));
+  const uiSrc = fs.readFileSync(UI_PATH, 'utf8');
+
+  const makeAttrs = () => {
+    const map = new Map();
+    return {
+      setAttribute: (k, v) => map.set(k, String(v)),
+      getAttribute: (k) => (map.has(k) ? map.get(k) : null),
+      removeAttribute: (k) => map.delete(k),
+    };
+  };
+  const makeClassList = () => {
+    const set = new Set();
+    return {
+      add: (c) => set.add(c),
+      remove: (c) => set.delete(c),
+      toggle: (c, force) => (force ? set.add(c) : set.delete(c)),
+      contains: (c) => set.has(c),
+    };
+  };
+  const stubBtn = { addEventListener: () => {}, focus: () => {} };
+  const actionModal = {
+    innerHTML: '',
+    classList: makeClassList(),
+    ...makeAttrs(),
+    querySelector: (sel) => (sel === '[data-action="upgrade"]' ? null : stubBtn),
+    querySelectorAll: () => [],
+  };
+
+  const fakeWindow = { TaiwanMonopoly: { BOARD, State } };
+  const fakeDocument = {
+    getElementById: (id) => (id === 'action-modal' ? actionModal : null),
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  };
+  vm.runInNewContext(
+    uiSrc,
+    { window: fakeWindow, document: fakeDocument, setTimeout: () => 1, clearTimeout: () => {} },
+    { filename: 'js/ui.js' }
+  );
+  const UI = fakeWindow.TaiwanMonopoly.UI;
+  const state = State.createGameState([
+    { id: 'p1', name: '玩家1', color: '#e05a47', token: 'nezha' },
+    { id: 'p2', name: '玩家2', color: '#3f8fb8', token: 'bull_king' },
+  ]);
+
+  UI.showBuyModal(state, BOARD.NODES.taipei, true, () => {}, () => {});
+  assert.ok(actionModal.innerHTML.includes('雙北'), 'buy modal should display 雙北');
+  assert.ok(actionModal.innerHTML.includes('$1,100'), 'buy modal should display new upgradeCost $1,100');
+  const tbodyMatch = actionModal.innerHTML.match(/<tbody>([\s\S]*?)<\/tbody>/);
+  assert.ok(tbodyMatch, 'buy modal should contain <tbody>');
+  assert.equal((tbodyMatch[1].match(/<tr>/g) || []).length, 4, 'buy modal should render 4 rent rows');
+  assert.ok(tbodyMatch[1].includes('Lv.0 空地') && tbodyMatch[1].includes('Lv.3 地標'));
+  assert.ok(tbodyMatch[1].includes('$7,500'));
+  assert.ok(!tbodyMatch[1].includes('Lv.4'));
+
+  UI.showUpgradeModal(state, BOARD.NODES.taipei, { ownerId: 'p1', level: 3 }, false, () => {}, () => {});
+  assert.ok(actionModal.innerHTML.includes('此地產已達最高等級（地標）！'));
+  assert.ok(!actionModal.innerHTML.includes('data-action="upgrade"'));
+});
+
