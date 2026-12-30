@@ -8,17 +8,14 @@ const DATA_PATH = path.resolve(__dirname, '../data/taiwan-paths.js');
 const COUNTY_IDS = [
   'taipei',
   'new_taipei',
-  'keelung',
   'taoyuan',
   'hsinchu_county',
-  'hsinchu_city',
   'miaoli',
   'taichung',
   'changhua',
   'nantou',
   'yunlin',
   'chiayi_county',
-  'chiayi_city',
   'tainan',
   'kaohsiung',
   'pingtung',
@@ -32,7 +29,6 @@ const COUNTY_IDS = [
 
 const NODE_IDS = [
   'start',
-  'keelung',
   'chance_1',
   'yilan',
   'hualien',
@@ -45,14 +41,12 @@ const NODE_IDS = [
   'tainan',
   'fate_2',
   'chiayi_county',
-  'chiayi_city',
   'yunlin',
   'tax_1',
   'changhua',
   'taichung',
   'chance_3',
   'miaoli',
-  'hsinchu_city',
   'hsinchu_county',
   'fate_3',
   'taoyuan',
@@ -69,12 +63,12 @@ const NODE_IDS = [
   'chiayi_port',
 ];
 
-test('taiwan-paths.js exports viewBox, 22 counties, 3 insets, and 36 nodeCoords', () => {
+test('taiwan-paths.js exports viewBox, 19 counties, 3 insets, and 33 nodeCoords', () => {
   const data = require(DATA_PATH);
 
   assert.equal(data.viewBox, '0 0 820 920');
   assert.ok(data.counties && typeof data.counties === 'object');
-  assert.equal(Object.keys(data.counties).length, 22);
+  assert.equal(Object.keys(data.counties).length, 19);
 
   for (const id of COUNTY_IDS) {
     const county = data.counties[id];
@@ -102,7 +96,7 @@ test('taiwan-paths.js exports viewBox, 22 counties, 3 insets, and 36 nodeCoords'
   }
 
   assert.ok(data.nodeCoords && typeof data.nodeCoords === 'object');
-  assert.equal(Object.keys(data.nodeCoords).length, 36);
+  assert.equal(Object.keys(data.nodeCoords).length, 33);
   for (const id of NODE_IDS) {
     const pt = data.nodeCoords[id];
     assert.ok(pt, `missing nodeCoord: ${id}`);
@@ -114,17 +108,22 @@ test('taiwan-paths.js exports viewBox, 22 counties, 3 insets, and 36 nodeCoords'
 });
 
 test('taiwan-paths.js preserves real Taiwan geographic invariants', () => {
-  const { counties } = require(DATA_PATH);
+  const { counties, nodeCoords } = require(DATA_PATH);
 
-  // Keelung NE of Taipei
-  assert.ok(
-    counties.keelung.cx > counties.taipei.cx,
-    `expected keelung.cx (${counties.keelung.cx}) > taipei.cx (${counties.taipei.cx})`
-  );
-  assert.ok(
-    counties.keelung.cy <= counties.taipei.cy,
-    `expected keelung.cy (${counties.keelung.cy}) <= taipei.cy (${counties.taipei.cy})`
-  );
+  // Removed cities absent from counties and nodeCoords; ports retained
+  for (const removedId of ['keelung', 'hsinchu_city', 'chiayi_city']) {
+    assert.equal(counties[removedId], undefined, `removed city should not exist in counties: ${removedId}`);
+    assert.equal(nodeCoords[removedId], undefined, `removed city should not exist in nodeCoords: ${removedId}`);
+  }
+  for (const portId of ['keelung_port', 'chiayi_port']) {
+    assert.ok(nodeCoords[portId], `missing port nodeCoord: ${portId}`);
+    assert.ok(Number.isFinite(nodeCoords[portId].x) && Number.isFinite(nodeCoords[portId].y));
+  }
+
+  // Merged polygons have no enclave holes or simplification slivers
+  assert.equal(counties.chiayi_county.d.split(/(?=M)/).length, 1);
+  assert.equal(counties.hsinchu_county.d.split(/(?=M)/).length, 1);
+  assert.equal(counties.new_taipei.d.split(/(?=M)/).length, 2);
 
   // West coast LEFT of East coast
   assert.ok(
