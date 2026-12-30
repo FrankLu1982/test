@@ -9,7 +9,6 @@ const MAP_PATH = path.resolve(__dirname, '../data/taiwan-paths.js');
 
 const EXPECTED_MAIN_RING = [
   'start',
-  'keelung',
   'keelung_port',
   'chance_1',
   'yilan',
@@ -25,14 +24,12 @@ const EXPECTED_MAIN_RING = [
   'fate_2',
   'chiayi_port',
   'chiayi_county',
-  'chiayi_city',
   'yunlin',
   'tax_1',
   'changhua',
   'taichung',
   'chance_3',
   'miaoli',
-  'hsinchu_city',
   'hsinchu_county',
   'fate_3',
   'taoyuan',
@@ -43,12 +40,31 @@ const EXPECTED_MAIN_RING = [
 ];
 
 const EXPECTED_REGIONS = {
-  north: ['taipei', 'new_taipei', 'keelung'],
-  taozhumiao: ['taoyuan', 'hsinchu_county', 'hsinchu_city', 'miaoli'],
+  north: ['taipei', 'new_taipei'],
+  taozhumiao: ['taoyuan', 'hsinchu_county', 'miaoli'],
   central: ['taichung', 'changhua', 'nantou', 'yunlin'],
-  chianan: ['chiayi_county', 'chiayi_city', 'tainan'],
+  chianan: ['chiayi_county', 'tainan'],
   kaoping: ['kaohsiung', 'pingtung'],
   east: ['yilan', 'hualien', 'taitung'],
+};
+
+const EXPECTED_ECONOMY = {
+  taipei: { price: 3600, upgradeCost: 1100, rents: [600, 2100, 4300, 7500] },
+  new_taipei: { price: 3000, upgradeCost: 900, rents: [500, 1800, 3700, 6500] },
+  kaohsiung: { price: 2900, upgradeCost: 900, rents: [500, 1750, 3650, 6400] },
+  taichung: { price: 2800, upgradeCost: 850, rents: [450, 1750, 3600, 6300] },
+  taoyuan: { price: 2600, upgradeCost: 800, rents: [450, 1650, 3400, 5900] },
+  tainan: { price: 2500, upgradeCost: 750, rents: [400, 1600, 3300, 5800] },
+  hualien: { price: 2100, upgradeCost: 650, rents: [350, 1450, 3050, 5350] },
+  hsinchu_county: { price: 2000, upgradeCost: 600, rents: [350, 1400, 2950, 5200] },
+  yilan: { price: 2000, upgradeCost: 600, rents: [350, 1400, 2950, 5200] },
+  taitung: { price: 1900, upgradeCost: 600, rents: [300, 1350, 2900, 5100] },
+  changhua: { price: 1800, upgradeCost: 550, rents: [300, 1350, 2850, 5000] },
+  pingtung: { price: 1800, upgradeCost: 550, rents: [300, 1350, 2850, 5000] },
+  nantou: { price: 1700, upgradeCost: 500, rents: [300, 1300, 2750, 4850] },
+  chiayi_county: { price: 1600, upgradeCost: 500, rents: [250, 1250, 2650, 4700] },
+  miaoli: { price: 1600, upgradeCost: 500, rents: [250, 1250, 2650, 4700] },
+  yunlin: { price: 1500, upgradeCost: 450, rents: [250, 1200, 2600, 4500] },
 };
 
 const VALID_EFFECT_TYPES = new Set([
@@ -59,36 +75,37 @@ const VALID_EFFECT_TYPES = new Set([
   'jail',
 ]);
 
-test('BOARD exports 32-node MAIN_RING, 36 NODES matching map nodeCoords, and LEVEL_LABELS', () => {
+test('BOARD exports 29-node MAIN_RING, 33 NODES matching map nodeCoords, and 4-tier LEVEL_LABELS', () => {
   const BOARD = require(BOARD_PATH);
   const MAP = require(MAP_PATH);
 
-  assert.equal(BOARD.MAIN_RING.length, 32);
+  assert.equal(BOARD.MAIN_RING.length, 29);
   assert.equal(BOARD.MAIN_RING[0], 'start');
-  assert.equal(new Set(BOARD.MAIN_RING).size, 32);
+  assert.equal(new Set(BOARD.MAIN_RING).size, 29);
   assert.deepEqual(BOARD.MAIN_RING, EXPECTED_MAIN_RING);
 
   const nodeIds = Object.keys(BOARD.NODES);
-  assert.equal(nodeIds.length, 36);
+  assert.equal(nodeIds.length, 33);
   assert.deepEqual([...nodeIds].sort(), Object.keys(MAP.nodeCoords).sort());
 
   const properties = nodeIds.filter((id) => BOARD.NODES[id].type === 'property');
   const islands = nodeIds.filter((id) => BOARD.NODES[id].type === 'island');
   const ports = nodeIds.filter((id) => BOARD.NODES[id].type === 'port');
   const airports = nodeIds.filter((id) => BOARD.NODES[id].type === 'airport');
-  assert.equal(properties.length, 19);
+  assert.equal(properties.length, 16);
   assert.deepEqual(islands.sort(), ['kinmen', 'lienchiang', 'penghu']);
   assert.deepEqual(ports.sort(), ['chiayi_port', 'keelung_port']);
   assert.deepEqual(airports.sort(), ['kaohsiung_airport', 'taipei_airport']);
-  assert.deepEqual(BOARD.LEVEL_LABELS, ['空地', '旅舍', '民宿', '飯店', '地標']);
+  assert.deepEqual(BOARD.LEVEL_LABELS, ['空地', '旅舍', '飯店', '地標']);
 });
 
-test('BOARD defines 6 disjoint REGIONS summing to 19 mainland property nodes (no offshore land)', () => {
+test('BOARD defines 6 disjoint REGIONS summing to 16 mainland property nodes (no offshore land)', () => {
   const { REGIONS, NODES } = require(BOARD_PATH);
 
   const regionIds = Object.keys(REGIONS);
   assert.equal(regionIds.length, 6);
   assert.deepEqual([...regionIds].sort(), Object.keys(EXPECTED_REGIONS).sort());
+  assert.equal(REGIONS.north.name, '雙北');
 
   const seenCounties = new Set();
   for (const regionId of regionIds) {
@@ -101,11 +118,39 @@ test('BOARD defines 6 disjoint REGIONS summing to 19 mainland property nodes (no
       assert.equal(NODES[countyId].region, regionId);
     }
   }
-  assert.equal(seenCounties.size, 19);
+  assert.equal(seenCounties.size, 16);
 
   for (const islandId of ['penghu', 'kinmen', 'lienchiang']) {
     assert.equal(NODES[islandId].type, 'island');
     assert.equal(NODES[islandId].price, undefined);
+  }
+});
+
+test('BOARD matches exact 16-county Lv.3 high-toll economy and splices main-ring edges cleanly', () => {
+  const { NODES, EDGES } = require(BOARD_PATH);
+
+  // Spliced 1-step main-ring edges after removing keelung, chiayi_city, hsinchu_city
+  assert.equal(EDGES.start[0].to, 'keelung_port');
+  assert.equal(EDGES.chiayi_county[0].to, 'yunlin');
+  assert.equal(EDGES.miaoli[0].to, 'hsinchu_county');
+
+  for (const removedId of ['keelung', 'hsinchu_city', 'chiayi_city']) {
+    assert.equal(NODES[removedId], undefined);
+    assert.equal(EDGES[removedId], undefined);
+  }
+
+  for (const [id, expected] of Object.entries(EXPECTED_ECONOMY)) {
+    const node = NODES[id];
+    assert.ok(node, `missing property node: ${id}`);
+    assert.equal(node.price, expected.price, `${id} price mismatch`);
+    assert.equal(node.upgradeCost, expected.upgradeCost, `${id} upgradeCost mismatch`);
+    assert.equal(node.rents.length, 4, `${id} rents must have 4 levels (Lv.0..Lv.3)`);
+    assert.deepEqual(node.rents, expected.rents, `${id} rents mismatch`);
+    const [r0, r1, r2, r3] = node.rents;
+    assert.ok(
+      r1 - r0 < r2 - r1 && r2 - r1 < r3 - r2,
+      `${id} rent jumps must strictly accelerate: ${node.rents}`
+    );
   }
 });
 

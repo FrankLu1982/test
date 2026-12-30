@@ -32,7 +32,7 @@ test('State.CONFIG matches exact required constants', () => {
     bailCost: 500,
     monopolyMultiplier: 1.5,
     sellRatio: 0.7,
-    maxLevel: 4,
+    maxLevel: 3,
   });
 });
 
@@ -40,7 +40,7 @@ test('createGameState initializes 2-4 players with items, doubleDiceTurns=0, isl
   const s = State.createGameState(makePlayers(3));
   assert.equal(s.players.length, 3);
   assert.deepEqual(s.roadblocks, {});
-  assert.equal(Object.keys(s.properties).length, 19);
+  assert.equal(Object.keys(s.properties).length, 16);
   for (const p of s.players) {
     assert.equal(p.cash, 15000);
     assert.equal(p.nodeId, 'start');
@@ -105,7 +105,7 @@ test('passing start grants $2,000 exactly once; landing directly on start grants
   assert.equal(p1.cash, 12000);
 
   const step2 = Engine.stepOnce(s);
-  assert.equal(p1.nodeId, 'keelung');
+  assert.equal(p1.nodeId, 'keelung_port');
   assert.equal(step2.passedStart, false);
   assert.equal(p1.cash, 12000);
 });
@@ -124,19 +124,15 @@ test('roadblock stops any player entering the node and consumes the roadblock', 
   p1.items.roadblock = 1;
   assert.equal(Engine.placeRoadblock(s, 'penghu').ok, false);
 
-  // p2 tries to walk 5 steps past keelung_port -> stops right on keelung_port
+  // p2 tries to walk 5 steps past keelung_port -> stops right on keelung_port (step 1 from start)
   s.activePlayerIndex = 1;
   s.activePlayerId = 'p2';
   p2.nodeId = 'start';
   s.stepsRemaining = 5;
 
   const m1 = Engine.stepOnce(s);
-  assert.equal(m1.status, 'moved');
-  assert.equal(p2.nodeId, 'keelung');
-
-  const m2 = Engine.stepOnce(s);
-  assert.equal(m2.status, 'arrived');
-  assert.equal(m2.hitRoadblock, true);
+  assert.equal(m1.status, 'arrived');
+  assert.equal(m1.hitRoadblock, true);
   assert.equal(p2.nodeId, 'keelung_port');
   assert.equal(s.stepsRemaining, 0);
   assert.equal(s.roadblocks.keelung_port, undefined);
@@ -173,7 +169,7 @@ test('ports and airports trigger only on landing and move cleanly', () => {
   assert.equal(p1.nodeId, 'taipei_airport');
 });
 
-test('buying, upgrading up to Lv.4, x1.5 monopoly rent, and selling back at 70%', () => {
+test('buying, upgrading up to Lv.3, x1.5 monopoly rent (including 2-county regions), and selling back at 70%', () => {
   const s = State.createGameState(makePlayers(2));
   const [p1, p2] = s.players;
   p1.cash = 30000;
@@ -184,13 +180,33 @@ test('buying, upgrading up to Lv.4, x1.5 monopoly rent, and selling back at 70%'
   const expectedLv0 = Math.round(BOARD.NODES.kaohsiung.rents[0] * 1.5);
   assert.equal(State.calcRent(s, 'kaohsiung'), expectedLv0);
 
-  for (let lv = 1; lv <= 4; lv++) {
+  for (let lv = 1; lv <= 3; lv++) {
     assert.equal(Engine.upgradeProperty(s, 'kaohsiung').level, lv);
   }
   assert.equal(Engine.upgradeProperty(s, 'kaohsiung').ok, false);
 
-  const invested = BOARD.NODES.kaohsiung.price + 4 * BOARD.NODES.kaohsiung.upgradeCost;
-  assert.equal(State.calcSellValue('kaohsiung', 4), Math.round(invested * 0.7));
+  p1.nodeId = 'kaohsiung';
+  const maxLand = Engine.resolveLanding(s);
+  assert.equal(maxLand.type, 'own_property');
+  assert.equal(maxLand.level, 3);
+  assert.equal(maxLand.canUpgrade, false);
+
+  const invested = 2900 + 3 * 900;
+  assert.equal(State.calcSellValue('kaohsiung', 3), Math.round(invested * 0.7));
+
+  // 2-county regions: north (雙北) and chianan (嘉南)
+  Engine.buyProperty(s, 'taipei');
+  Engine.buyProperty(s, 'new_taipei');
+  assert.equal(State.hasRegionMonopoly(s, 'p1', 'north'), true);
+  s.properties.taipei.level = 3;
+  assert.equal(State.calcRent(s, 'taipei'), Math.round(7500 * 1.5));
+
+  Engine.buyProperty(s, 'chiayi_county');
+  Engine.buyProperty(s, 'tainan');
+  assert.equal(State.hasRegionMonopoly(s, 'p1', 'chianan'), true);
+  s.properties.tainan.level = 3;
+  assert.equal(State.calcRent(s, 'tainan'), Math.round(5800 * 1.5));
+
   assert.equal(p2.bankrupt, false);
 });
 
@@ -374,7 +390,7 @@ test('applyCard move_to island sets islandStay, passStartBonus grants salary, ja
   assert.equal(p1.cash, 7000);
 
   s.properties.taipei = { ownerId: 'p1', level: 0 };
-  s.properties.keelung = { ownerId: 'p1', level: 0 };
+  s.properties.new_taipei = { ownerId: 'p1', level: 0 };
   Engine.applyCard(s, {
     id: 'f_repair',
     deck: 'fate',
@@ -411,10 +427,10 @@ test('payBailAndRoll fails when cash < 500, skipTurnInJail clears jail, and bank
 
   p1.cash = 350;
   p2.cash = 2000;
-  s.properties.keelung = { ownerId: 'p1', level: 3 };
+  s.properties.new_taipei = { ownerId: 'p1', level: 3 };
   assert.equal(Engine.declareBankruptcy(s, 'p2').winnerId, null);
   assert.equal(p2.cash, 2350);
-  assert.deepEqual(s.properties.keelung, { ownerId: 'p2', level: 3 });
+  assert.deepEqual(s.properties.new_taipei, { ownerId: 'p2', level: 3 });
 
   s.activePlayerIndex = 2;
   s.activePlayerId = 'p3';
@@ -435,7 +451,7 @@ test('nantou charges pass-through rent (including monopoly) when passed mid-move
   s.properties.changhua = { ownerId: 'p2', level: 0 };
   s.properties.nantou = { ownerId: 'p2', level: 1 };
   s.properties.yunlin = { ownerId: 'p2', level: 0 };
-  const expectedRent = State.calcRent(s, 'nantou'); // round(500 * 1.5) = 750
+  const expectedRent = State.calcRent(s, 'nantou'); // round(1300 * 1.5) = 1950
 
   // Case 1: p1 starts at hualien, chooses nantou with 2 steps -> passes through nantou and pays rent
   p1.nodeId = 'hualien';
@@ -666,7 +682,7 @@ test('Engine.chooseCpuDebtAction sells lowest sellValue property first, or decla
   s.properties.taipei = { ownerId: 'p1', level: 0 };
   s.properties.yunlin = { ownerId: 'p1', level: 0 };
   s.properties.miaoli = { ownerId: 'p1', level: 1 };
-  s.properties.keelung = { ownerId: 'p2', level: 0 };
+  s.properties.new_taipei = { ownerId: 'p2', level: 0 };
 
   assert.deepEqual(Engine.chooseCpuDebtAction(s), { action: 'sell', nodeId: 'yunlin' });
 

@@ -20,7 +20,7 @@
     bailCost: 500,
     monopolyMultiplier: 1.5,
     sellRatio: 0.7,
-    maxLevel: 4,
+    maxLevel: 3,
   };
 
   function shuffleArray(items, rng) {

@@ -1,22 +1,22 @@
 (function (global) {
   'use strict';
 
-  const LEVEL_LABELS = ['空地', '旅舍', '民宿', '飯店', '地標'];
+  const LEVEL_LABELS = ['空地', '旅舍', '飯店', '地標'];
 
-  // 6 mainland regions (19 purchasable counties/cities).
+  // 6 mainland regions (16 purchasable counties/cities).
   // Offshore islands (penghu, kinmen, lienchiang) are wheel-game zones with no purchasable land.
   const REGIONS = {
     north: {
       id: 'north',
-      name: '北北基',
+      name: '雙北',
       color: '#e05a47',
-      counties: ['taipei', 'new_taipei', 'keelung'],
+      counties: ['taipei', 'new_taipei'],
     },
     taozhumiao: {
       id: 'taozhumiao',
       name: '桃竹苗',
       color: '#e59a3d',
-      counties: ['taoyuan', 'hsinchu_county', 'hsinchu_city', 'miaoli'],
+      counties: ['taoyuan', 'hsinchu_county', 'miaoli'],
     },
     central: {
       id: 'central',
@@ -28,7 +28,7 @@
       id: 'chianan',
       name: '嘉南',
       color: '#5ca35f',
-      counties: ['chiayi_county', 'chiayi_city', 'tainan'],
+      counties: ['chiayi_county', 'tainan'],
     },
     kaoping: {
       id: 'kaoping',
@@ -44,10 +44,9 @@
     },
   };
 
-  // 32 main-ring nodes (clockwise from start)
+  // 29 main-ring nodes (clockwise from start)
   const MAIN_RING = [
     'start',
-    'keelung',
     'keelung_port',
     'chance_1',
     'yilan',
@@ -63,14 +62,12 @@
     'fate_2',
     'chiayi_port',
     'chiayi_county',
-    'chiayi_city',
     'yunlin',
     'tax_1',
     'changhua',
     'taichung',
     'chance_3',
     'miaoli',
-    'hsinchu_city',
     'hsinchu_county',
     'fate_3',
     'taoyuan',
@@ -117,15 +114,15 @@
       flyTo: 'kaohsiung_airport',
     },
 
-    // 北北基 (3)
+    // 雙北 (2)
     taipei: {
       id: 'taipei',
       name: '台北市',
       type: 'property',
       region: 'north',
       price: 3600,
-      upgradeCost: 1800,
-      rents: [450, 1100, 2100, 3400, 5000],
+      upgradeCost: 1100,
+      rents: [600, 2100, 4300, 7500],
     },
     new_taipei: {
       id: 'new_taipei',
@@ -133,28 +130,19 @@
       type: 'property',
       region: 'north',
       price: 3000,
-      upgradeCost: 1500,
-      rents: [360, 900, 1700, 2700, 4000],
-    },
-    keelung: {
-      id: 'keelung',
-      name: '基隆市',
-      type: 'property',
-      region: 'north',
-      price: 1800,
       upgradeCost: 900,
-      rents: [200, 520, 1000, 1650, 2500],
+      rents: [500, 1800, 3700, 6500],
     },
 
-    // 桃竹苗 (4)
+    // 桃竹苗 (3)
     taoyuan: {
       id: 'taoyuan',
       name: '桃園市',
       type: 'property',
       region: 'taozhumiao',
       price: 2600,
-      upgradeCost: 1300,
-      rents: [300, 760, 1450, 2300, 3400],
+      upgradeCost: 800,
+      rents: [450, 1650, 3400, 5900],
     },
     hsinchu_county: {
       id: 'hsinchu_county',
@@ -162,17 +150,8 @@
       type: 'property',
       region: 'taozhumiao',
       price: 2000,
-      upgradeCost: 1000,
-      rents: [220, 580, 1100, 1800, 2700],
-    },
-    hsinchu_city: {
-      id: 'hsinchu_city',
-      name: '新竹市',
-      type: 'property',
-      region: 'taozhumiao',
-      price: 2400,
-      upgradeCost: 1200,
-      rents: [280, 700, 1350, 2150, 3200],
+      upgradeCost: 600,
+      rents: [350, 1400, 2950, 5200],
     },
     miaoli: {
       id: 'miaoli',
@@ -180,8 +159,8 @@
       type: 'property',
       region: 'taozhumiao',
       price: 1600,
-      upgradeCost: 800,
-      rents: [180, 460, 900, 1450, 2200],
+      upgradeCost: 500,
+      rents: [250, 1250, 2650, 4700],
     },
 
     // 中彰投雲 (4)
@@ -191,8 +170,8 @@
       type: 'property',
       region: 'central',
       price: 2800,
-      upgradeCost: 1400,
-      rents: [340, 840, 1600, 2550, 3800],
+      upgradeCost: 850,
+      rents: [450, 1750, 3600, 6300],
     },
     changhua: {
       id: 'changhua',
@@ -200,8 +179,8 @@
       type: 'property',
       region: 'central',
       price: 1800,
-      upgradeCost: 900,
-      rents: [200, 520, 1000, 1650, 2500],
+      upgradeCost: 550,
+      rents: [300, 1350, 2850, 5000],
     },
     nantou: {
       id: 'nantou',
@@ -209,8 +188,8 @@
       type: 'property',
       region: 'central',
       price: 1700,
-      upgradeCost: 850,
-      rents: [190, 500, 960, 1550, 2350],
+      upgradeCost: 500,
+      rents: [300, 1300, 2750, 4850],
     },
     yunlin: {
       id: 'yunlin',
@@ -218,28 +197,19 @@
       type: 'property',
       region: 'central',
       price: 1500,
-      upgradeCost: 750,
-      rents: [160, 420, 820, 1350, 2000],
+      upgradeCost: 450,
+      rents: [250, 1200, 2600, 4500],
     },
 
-    // 嘉南 (3)
+    // 嘉南 (2)
     chiayi_county: {
       id: 'chiayi_county',
       name: '嘉義縣',
       type: 'property',
       region: 'chianan',
       price: 1600,
-      upgradeCost: 800,
-      rents: [180, 460, 900, 1450, 2200],
-    },
-    chiayi_city: {
-      id: 'chiayi_city',
-      name: '嘉義市',
-      type: 'property',
-      region: 'chianan',
-      price: 1700,
-      upgradeCost: 850,
-      rents: [190, 500, 960, 1550, 2350],
+      upgradeCost: 500,
+      rents: [250, 1250, 2650, 4700],
     },
     tainan: {
       id: 'tainan',
@@ -247,8 +217,8 @@
       type: 'property',
       region: 'chianan',
       price: 2500,
-      upgradeCost: 1250,
-      rents: [290, 730, 1400, 2250, 3300],
+      upgradeCost: 750,
+      rents: [400, 1600, 3300, 5800],
     },
 
     // 高屏 (2)
@@ -258,8 +228,8 @@
       type: 'property',
       region: 'kaoping',
       price: 2900,
-      upgradeCost: 1450,
-      rents: [350, 860, 1650, 2650, 3900],
+      upgradeCost: 900,
+      rents: [500, 1750, 3650, 6400],
     },
     pingtung: {
       id: 'pingtung',
@@ -267,8 +237,8 @@
       type: 'property',
       region: 'kaoping',
       price: 1800,
-      upgradeCost: 900,
-      rents: [200, 520, 1000, 1650, 2500],
+      upgradeCost: 550,
+      rents: [300, 1350, 2850, 5000],
     },
 
     // 宜花東 (3)
@@ -278,8 +248,8 @@
       type: 'property',
       region: 'east',
       price: 2000,
-      upgradeCost: 1000,
-      rents: [220, 580, 1100, 1800, 2700],
+      upgradeCost: 600,
+      rents: [350, 1400, 2950, 5200],
     },
     hualien: {
       id: 'hualien',
@@ -287,8 +257,8 @@
       type: 'property',
       region: 'east',
       price: 2100,
-      upgradeCost: 1050,
-      rents: [240, 620, 1180, 1900, 2850],
+      upgradeCost: 650,
+      rents: [350, 1450, 3050, 5350],
     },
     taitung: {
       id: 'taitung',
@@ -296,8 +266,8 @@
       type: 'property',
       region: 'east',
       price: 1900,
-      upgradeCost: 950,
-      rents: [210, 550, 1050, 1700, 2600],
+      upgradeCost: 600,
+      rents: [300, 1350, 2900, 5100],
     },
 
     // Offshore wheel-game islands (3, NO purchasable land)
