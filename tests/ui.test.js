@@ -1323,3 +1323,41 @@ test('js/main.js removes handleEndTurn/maybeScheduleCpuEndTurn and wires 5-slot 
   assert.equal(showGameAppCount, lastRenderAppCount + 1);
   assert.equal(activeState.turnNumber, 77);
 });
+
+test('UI.renderBuildingSvg renders LV.1 house, LV.2 twin houses, LV.3 Grand Hotel, and empty for LV.0', () => {
+  const UI = require(UI_PATH);
+
+  assert.equal(typeof UI.renderBuildingSvg, 'function');
+  assert.equal(UI.renderBuildingSvg(0, '#e05a47'), '');
+  assert.equal(UI.renderBuildingSvg(-1, '#e05a47'), '');
+  assert.equal(UI.renderBuildingSvg(null, '#e05a47'), '');
+
+  const lv1 = UI.renderBuildingSvg(1, '#2b82c9');
+  assert.ok(lv1.includes('data-building-level="1"'));
+  assert.ok(lv1.includes('#2b82c9'));
+  assert.equal((lv1.match(/data-house-unit/g) || []).length, 1);
+
+  const lv2 = UI.renderBuildingSvg(2, '#2f9e66');
+  assert.ok(lv2.includes('data-building-level="2"'));
+  assert.ok(lv2.includes('#2f9e66'));
+  assert.equal((lv2.match(/data-house-unit/g) || []).length, 2);
+
+  const lv3 = UI.renderBuildingSvg(3, '#d9822b');
+  assert.ok(lv3.includes('data-building-level="3"'));
+  assert.ok(lv3.includes('data-landmark="grand-hotel"'));
+  assert.ok(lv3.includes('#c83228'));
+  assert.ok(lv3.includes('#f59e0b'));
+  assert.ok(lv3.includes('#d9822b'));
+
+  // Out-of-range high level clamps to LV.3
+  const lv4 = UI.renderBuildingSvg(4, '#e05a47');
+  assert.ok(lv4.includes('data-building-level="3"'));
+  assert.ok(lv4.includes('data-landmark="grand-hotel"'));
+
+  // Fallback color when ownerColor is missing/invalid
+  const fallback = UI.renderBuildingSvg(1, '');
+  assert.ok(fallback.includes('#0d7c92'));
+  const invalidColor = UI.renderBuildingSvg(1, 'not-a-hex');
+  assert.ok(invalidColor.includes('#0d7c92'));
+});
+

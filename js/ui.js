@@ -238,6 +238,74 @@
     return el;
   }
 
+  function renderBuildingSvg(level, ownerColor) {
+    const lvl = Math.floor(Number(level) || 0);
+    if (lvl < 1) return '';
+    const clamped = Math.min(3, lvl);
+    const color =
+      typeof ownerColor === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(ownerColor.trim())
+        ? ownerColor.trim()
+        : '#0d7c92';
+
+    if (clamped === 1) {
+      return [
+        '<g class="map-building map-building-lv1" data-building-level="1">',
+        '<ellipse cx="0" cy="4.5" rx="10" ry="2.8" fill="rgba(16,42,60,0.26)"/>',
+        '<g data-house-unit="1">',
+        '<rect x="-7.5" y="-6.5" width="15" height="10.5" rx="1.2" fill="#fffaf0" stroke="#102a3c" stroke-width="1.3"/>',
+        `<path d="M-10 -5.5 L0 -14.5 L10 -5.5 Z" fill="${color}" stroke="#102a3c" stroke-width="1.3" stroke-linejoin="round"/>`,
+        '<rect x="4" y="-12.5" width="2.8" height="4.5" rx="0.5" fill="#d97706" stroke="#102a3c" stroke-width="1"/>',
+        '<rect x="-2" y="-1.5" width="4" height="5.5" rx="0.6" fill="#7c4a2d"/>',
+        '<rect x="-5.8" y="-4.5" width="2.6" height="2.4" rx="0.4" fill="#7dd3fc" stroke="#102a3c" stroke-width="0.6"/>',
+        '<rect x="3.2" y="-4.5" width="2.6" height="2.4" rx="0.4" fill="#7dd3fc" stroke="#102a3c" stroke-width="0.6"/>',
+        '</g>',
+        '</g>',
+      ].join('');
+    }
+
+    if (clamped === 2) {
+      return [
+        '<g class="map-building map-building-lv2" data-building-level="2">',
+        '<ellipse cx="0" cy="4.8" rx="14" ry="3.2" fill="rgba(16,42,60,0.26)"/>',
+        '<g data-house-unit="1" transform="translate(-5.6, -1.2) scale(0.84)">',
+        '<rect x="-7.5" y="-6.5" width="15" height="10.5" rx="1.2" fill="#f5efe6" stroke="#102a3c" stroke-width="1.3"/>',
+        `<path d="M-10 -5.5 L0 -14.5 L10 -5.5 Z" fill="${color}" stroke="#102a3c" stroke-width="1.3" stroke-linejoin="round"/>`,
+        '<rect x="-1.8" y="-1.5" width="3.6" height="5.5" rx="0.5" fill="#7c4a2d"/>',
+        '<rect x="-5.5" y="-4.5" width="2.4" height="2.2" rx="0.4" fill="#7dd3fc" stroke="#102a3c" stroke-width="0.6"/>',
+        '</g>',
+        '<g data-house-unit="2" transform="translate(5.6, 0.8) scale(0.86)">',
+        '<rect x="-7.5" y="-6.5" width="15" height="10.5" rx="1.2" fill="#fffaf0" stroke="#102a3c" stroke-width="1.3"/>',
+        `<path d="M-10 -5.5 L0 -14.5 L10 -5.5 Z" fill="${color}" stroke="#102a3c" stroke-width="1.3" stroke-linejoin="round"/>`,
+        '<rect x="4" y="-12.5" width="2.8" height="4.5" rx="0.5" fill="#d97706" stroke="#102a3c" stroke-width="1"/>',
+        '<rect x="-1.8" y="-1.5" width="3.6" height="5.5" rx="0.5" fill="#7c4a2d"/>',
+        '<rect x="3" y="-4.5" width="2.4" height="2.2" rx="0.4" fill="#7dd3fc" stroke="#102a3c" stroke-width="0.6"/>',
+        '</g>',
+        '</g>',
+      ].join('');
+    }
+
+    return [
+      '<g class="map-building map-building-lv3" data-building-level="3" data-landmark="grand-hotel">',
+      `<ellipse cx="0" cy="4.8" rx="16.5" ry="3.8" fill="${color}" fill-opacity="0.45" stroke="#102a3c" stroke-width="0.8" stroke-opacity="0.35"/>`,
+      '<rect x="-12.5" y="-10" width="25" height="14" rx="1" fill="#c83228" stroke="#102a3c" stroke-width="1.2"/>',
+      '<rect x="-12.8" y="-5.2" width="25.6" height="2.2" fill="#fff7ed" stroke="#102a3c" stroke-width="0.6"/>',
+      '<rect x="-12.8" y="-0.6" width="25.6" height="2" fill="#fff7ed" stroke="#102a3c" stroke-width="0.6"/>',
+      '<g fill="#7f1d1d">',
+      '<rect x="-10" y="-9" width="2" height="3.2" rx="0.4"/>',
+      '<rect x="-5.5" y="-9" width="2" height="3.2" rx="0.4"/>',
+      '<rect x="-1" y="-9" width="2" height="3.2" rx="0.4"/>',
+      '<rect x="3.5" y="-9" width="2" height="3.2" rx="0.4"/>',
+      '<rect x="8" y="-9" width="2" height="3.2" rx="0.4"/>',
+      '</g>',
+      '<path d="M-16 -10 Q-12 -11.5 -10 -13.8 L10 -13.8 Q12 -11.5 16 -10 Q11 -8.8 0 -8.8 Q-11 -8.8 -16 -10 Z" fill="#f59e0b" stroke="#102a3c" stroke-width="1.1" stroke-linejoin="round"/>',
+      '<rect x="-7.5" y="-17.5" width="15" height="4.2" fill="#b91c1c" stroke="#102a3c" stroke-width="1"/>',
+      '<path d="M-11.5 -17.2 Q-7 -19 -4.5 -22.5 L0 -24.2 L4.5 -22.5 Q7 -19 11.5 -17.2 Q6 -16 0 -16 Q-6 -16 -11.5 -17.2 Z" fill="#fbbf24" stroke="#102a3c" stroke-width="1.1" stroke-linejoin="round"/>',
+      '<circle cx="0" cy="-25" r="1.4" fill="#fde047" stroke="#102a3c" stroke-width="0.8"/>',
+      '<path d="M-2.6 4 L-2.6 0.6 A2.6 2.6 0 0 1 2.6 0.6 L2.6 4 Z" fill="#451a03" stroke="#fde68a" stroke-width="0.7"/>',
+      '</g>',
+    ].join('');
+  }
+
   function blendWithWhite(hex, ratio) {
     const clean = String(hex || '#eef6e8').replace('#', '');
     if (clean.length !== 6) return '#eef6e8';
@@ -2367,6 +2435,7 @@
     showSetup,
     showGameApp,
     renderMap,
+    renderBuildingSvg,
     renderSidebar,
     syncTopUtilityBar,
     openModal,
