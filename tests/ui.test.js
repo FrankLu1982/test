@@ -1368,6 +1368,165 @@ test('UI.renderMap renders SVG buildings for LV.1-LV.3 properties and shifts mon
 
   const css = fs.readFileSync(path.resolve(__dirname, '../style.css'), 'utf8');
   assert.ok(css.includes('.map-building'), 'style.css must style .map-building');
+
+  function makeSvgNode(tag) {
+    const attrs = {};
+    const children = [];
+    let _innerHTML = '';
+    const node = {
+      tagName: tag,
+      attrs,
+      children,
+      style: {},
+      dataset: {},
+      textContent: '',
+      classList: {
+        toggle() {},
+        add() {},
+        remove() {},
+      },
+      setAttribute(k, v) {
+        attrs[k] = String(v);
+      },
+      getAttribute(k) {
+        return attrs[k] !== undefined ? attrs[k] : null;
+      },
+      appendChild(child) {
+        children.push(child);
+        return child;
+      },
+      addEventListener() {},
+      querySelector(sel) {
+        const cls = sel.startsWith('.') ? sel.slice(1) : null;
+        if (!cls) return null;
+        for (const c of children) {
+          if (String(c.attrs.class || '').split(/\s+/).includes(cls)) return c;
+          const nested = c.querySelector(sel);
+          if (nested) return nested;
+        }
+        return null;
+      },
+      querySelectorAll(sel) {
+        const cls = sel.startsWith('.') ? sel.slice(1) : null;
+        const out = [];
+        if (!cls) return out;
+        for (const c of children) {
+          if (String(c.attrs.class || '').split(/\s+/).includes(cls)) out.push(c);
+          out.push(...c.querySelectorAll(sel));
+        }
+        return out;
+      },
+      get innerHTML() {
+        return _innerHTML;
+      },
+      set innerHTML(val) {
+        _innerHTML = String(val);
+        if (val === '') children.length = 0;
+      },
+    };
+    return node;
+  }
+
+  const svgRoot = makeSvgNode('svg');
+  const prevWindow = global.window;
+  const prevDocument = global.document;
+
+  try {
+    global.document = {
+      getElementById(id) {
+        return id === 'map-svg' ? svgRoot : null;
+      },
+      createElementNS(_ns, tag) {
+        return makeSvgNode(tag);
+      },
+    };
+    global.window = {
+      TaiwanMonopoly: {
+        TAIWAN_PATHS: {
+          viewBox: '0 0 820 920',
+          insets: [],
+          counties: {},
+          nodeCoords: {
+            taipei: { x: 400, y: 100 },
+            taichung: { x: 250, y: 300 },
+            tainan: { x: 200, y: 500 },
+            kaohsiung: { x: 220, y: 600 },
+          },
+        },
+        BOARD: {
+          REGIONS: {
+            north: { color: '#e05a47' },
+            central: { color: '#d9822b' },
+            south: { color: '#2b82c9' },
+          },
+          NODES: {
+            taipei: { id: 'taipei', name: '台北市', type: 'property', region: 'north', price: 3000 },
+            taichung: { id: 'taichung', name: '台中市', type: 'property', region: 'central', price: 2400 },
+            tainan: { id: 'tainan', name: '台南市', type: 'property', region: 'south', price: 2000 },
+            kaohsiung: { id: 'kaohsiung', name: '高雄市', type: 'property', region: 'south', price: 2800 },
+          },
+          EDGES: {},
+          TRAVEL_ROUTES: [],
+        },
+        State: {
+          hasRegionMonopoly(_state, _ownerId, region) {
+            return region === 'central' || region === 'south';
+          },
+        },
+      },
+    };
+
+    delete require.cache[require.resolve(UI_PATH)];
+    const UI = require(UI_PATH);
+
+    UI.renderMap({
+      activePlayerIndex: 0,
+      players: [{ id: 'p1', name: '哪吒', color: '#e05a47', nodeId: 'taipei', bankrupt: false }],
+      properties: {
+        taipei: { ownerId: 'p1', level: 1 },
+        taichung: { ownerId: 'p1', level: 3 },
+        tainan: { ownerId: 'p1', level: 0 },
+        kaohsiung: { ownerId: null, level: 0 },
+      },
+      roadblocks: {},
+    });
+
+    const nodesLayer = svgRoot.querySelector('.layer-nodes');
+    const byNode = {};
+    for (const g of nodesLayer.children) {
+      byNode[g.getAttribute('data-node-id')] = g;
+    }
+
+    // Compact node (taipei, Lv.1) uses scale(0.78) and mounts LV.1 building
+    const taipeiWrap = byNode.taipei.querySelector('.map-building-wrap');
+    assert.ok(taipeiWrap, 'taipei should mount .map-building-wrap');
+    assert.ok(taipeiWrap.getAttribute('transform').includes('scale(0.78)'));
+    assert.ok(taipeiWrap.innerHTML.includes('data-building-level="1"'));
+
+    // Standard node (taichung, Lv.3 + monopoly) uses scale(0.92), Grand Hotel, and shifted crown
+    const taichungWrap = byNode.taichung.querySelector('.map-building-wrap');
+    assert.ok(taichungWrap, 'taichung should mount .map-building-wrap');
+    assert.ok(taichungWrap.getAttribute('transform').includes('scale(0.92)'));
+    assert.ok(taichungWrap.innerHTML.includes('data-landmark="grand-hotel"'));
+    const taichungCrown = byNode.taichung.querySelector('.monopoly-crown');
+    assert.ok(taichungCrown, 'taichung should render monopoly crown');
+
+    // Owned Lv.0 node (tainan + monopoly) has no building and unshifted crown
+    assert.equal(byNode.tainan.querySelector('.map-building-wrap'), null);
+    const tainanCrown = byNode.tainan.querySelector('.monopoly-crown');
+    assert.ok(tainanCrown, 'tainan should render monopoly crown');
+    assert.ok(
+      Number(taichungCrown.getAttribute('y')) - 300 < Number(tainanCrown.getAttribute('y')) - 500,
+      'monopoly crown on Lv.3 building must sit higher relative to pin than Lv.0'
+    );
+
+    // Unowned node (kaohsiung) has no building
+    assert.equal(byNode.kaohsiung.querySelector('.map-building-wrap'), null);
+  } finally {
+    global.window = prevWindow;
+    global.document = prevDocument;
+    delete require.cache[require.resolve(UI_PATH)];
+  }
 });
 
 
