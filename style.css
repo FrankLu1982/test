@@ -388,6 +388,15 @@ body {
   stroke-width: 2.4px;
 }
 
+.map-building-wrap,
+.map-building {
+  pointer-events: none;
+}
+
+.map-building {
+  filter: drop-shadow(0 2px 3px rgba(6, 30, 46, 0.36));
+}
+
 /* 玩家棋子 */
 .player-token {
   cursor: pointer;

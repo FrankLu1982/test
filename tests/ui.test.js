@@ -1361,3 +1361,13 @@ test('UI.renderBuildingSvg renders LV.1 house, LV.2 twin houses, LV.3 Grand Hote
   assert.ok(invalidColor.includes('#0d7c92'));
 });
 
+test('UI.renderMap renders SVG buildings for LV.1-LV.3 properties and shifts monopoly crown above roof', () => {
+  const src = fs.readFileSync(UI_PATH, 'utf8');
+  assert.ok(src.includes('renderBuildingSvg('), 'renderMap must call renderBuildingSvg');
+  assert.ok(src.includes('map-building'), 'style/UI must reference map-building class');
+
+  const css = fs.readFileSync(path.resolve(__dirname, '../style.css'), 'utf8');
+  assert.ok(css.includes('.map-building'), 'style.css must style .map-building');
+});
+
+

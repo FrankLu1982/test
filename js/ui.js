@@ -586,26 +586,31 @@
         pin.appendChild(title);
         group.appendChild(pin);
 
-        // Monopoly crown
+        const buildingScale = isCompact ? 0.78 : 0.92;
+        const hasBuilding = Boolean(owner && prop && prop.level > 0);
+
+        // Property buildings (LV.1 house, LV.2 twin houses, LV.3 Grand Hotel)
+        if (hasBuilding) {
+          const buildingGroup = svgEl('g', {
+            class: 'map-building-wrap',
+            transform: `translate(${pos.x}, ${pos.y - (pinRadius + 8)}) scale(${buildingScale})`,
+          });
+          buildingGroup.innerHTML = renderBuildingSvg(prop.level, owner.color);
+          group.appendChild(buildingGroup);
+        }
+
+        // Monopoly crown (shifted above building roof when present)
         if (owner && State.hasRegionMonopoly(state, owner.id, node.region)) {
+          const buildingClearance = hasBuilding
+            ? (prop.level >= 3 ? 28 : 19) * buildingScale + 8
+            : 0;
           const crown = svgEl('text', {
             class: 'monopoly-crown',
             x: pos.x,
-            y: pos.y - pinRadius - 8,
+            y: pos.y - pinRadius - 8 - buildingClearance,
           });
           crown.textContent = '👑';
           group.appendChild(crown);
-        }
-
-        // Level badge inside/above pin
-        if (owner && prop.level > 0) {
-          const lvText = svgEl('text', {
-            class: 'level-badge',
-            x: pos.x,
-            y: pos.y + (offset.dy < 0 ? 15 : -13),
-          });
-          lvText.textContent = `Lv.${prop.level}`;
-          group.appendChild(lvText);
         }
 
         // Label
